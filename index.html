@@ -2,96 +2,136 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Touchless Music Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#070a18;color:#eef3ff;font:15px system-ui,sans-serif}
-main{max-width:720px;margin:auto;padding:12px}
-h1{color:#4de8ff;text-align:center;margin:6px 0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(circle at top,#6436c955,transparent 60%),#060817;color:#eef3ff;font:15px 'Segoe UI',system-ui,sans-serif;min-height:100vh}
+main{max-width:720px;margin:auto;padding:14px;text-align:center}
+h1{color:#4de8ff;margin:12px 0 0}
 h3{color:#a579ff;margin:14px 0 6px}
-button,select,input,a.btn{background:#171d38;color:#eef3ff;border:1px solid #ffffff30;border-radius:10px;padding:10px;margin:3px;font:inherit;text-decoration:none}
+button,select,input,a.btn{background:#171d38d9;color:#eef3ff;border:1px solid #ffffff38;border-radius:12px;padding:11px;margin:3px;font:inherit;text-decoration:none;touch-action:manipulation}
 button.on{background:#08788a}
-.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
-.stage video,.stage canvas{position:absolute;width:100%;height:100%;object-fit:contain}
+#name{display:block;margin:24px auto 8px;text-align:center;width:240px}
+#go{display:block;margin:8px auto;padding:20px 44px;font-size:1.2rem;font-weight:700;border:2px solid #ff79c6;border-radius:40px;background:linear-gradient(#ff79c6,#ff79c6) left/0 100% no-repeat,#171d38;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#go.hold{background-size:100% 100%;transition:background-size 3s linear}
+#status{position:fixed;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);background:#000d;padding:6px 14px;border-radius:20px;z-index:30;pointer-events:none;width:max-content;max-width:92%}
+#status:empty{display:none}
+.screen{position:relative;background:#000;border-radius:16px;overflow:hidden;height:70vh;height:70dvh;margin-top:12px}
+.screen video,.screen canvas{position:absolute;width:100%;height:100%;object-fit:cover}
+#theirs{object-fit:contain}
 .mirror{transform:scaleX(-1)}
-.center{text-align:center}
-#chord{font-size:2rem;color:#4de8ff;text-align:center}
-label{display:flex;justify-content:space-between;align-items:center}
+.screen.full{position:fixed;inset:0;height:100vh;height:100dvh;margin:0;border-radius:0;z-index:20}
+.top,.bar{position:absolute;left:0;right:0;text-shadow:0 1px 4px #000}
+.top{top:0;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px}
+.bar{bottom:0;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
+#chord{font-size:3rem;font-weight:700;color:#4de8ff}
+#set{position:absolute;left:10px;right:10px;top:15%;max-height:55%;overflow:auto;background:#0b1024f2;border-radius:16px;padding:12px}
+#set label{display:flex;justify-content:space-between;align-items:center}
 #saved video,#saved img{width:100%;border-radius:10px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div id="status"></div>
 <main>
 <h1>Touchless Music Studio</h1>
-<p class="center" id="status">Use headphones to avoid feedback.</p>
+<div>Create Music. Move Freely.</div>
 
-<div class="center">
-  <input id="name" placeholder="Your name" maxlength="20">
-  <button id="live">🔴 Go Live</button>
-  <button id="end" hidden>End</button>
-  <button id="invite">Copy class link</button>
+<div id="home">
+  <input id="name" placeholder="Enter your name" maxlength="20">
+  <button id="go">START &amp; REC</button>
+  <p>Hold for 3 seconds to watch live</p>
+  <button id="invite">Copy invitation link</button>
 </div>
 
-<h3>Live now: <span id="total">0</span></h3>
-<div id="list">Nobody is live yet.</div>
-
-<div class="center">
-  <button id="rec">⏺ Record</button>
-  <button id="snap">📸 Screenshot</button>
+<div id="browse" hidden>
+  <h3>Live now: <span id="total">0</span></h3>
+  <div id="list">Looking for performers…</div>
+  <p><button id="back">← Back</button></p>
 </div>
 
-<section id="watch" hidden>
-  <h3 id="who"></h3>
-  <div class="stage"><video id="theirs" autoplay playsinline controls></video></div>
-  <button id="leave">Stop watching</button>
-</section>
-
-<section id="studio" hidden>
-  <div class="stage">
-    <video id="me" class="mirror" autoplay playsinline muted></video>
-    <canvas id="draw" class="mirror"></canvas>
+<section id="studio" class="screen" hidden>
+  <video id="me" class="mirror" autoplay playsinline muted></video>
+  <canvas id="draw" class="mirror"></canvas>
+  <div class="top">
+    <div id="watchers">🔴 LIVE · 0 watching</div>
+    <div id="chord">—</div>
   </div>
-  <div id="watchers" class="center"></div>
-  <div id="chord">—</div>
-  <p class="center">Left hand: 1–4 fingers picks a chord, fist stops.<br>Right hand: open your pinch to play, wider = louder.</p>
-  <div class="center" id="pads"></div>
-  <label>Key <select id="key"></select></label>
-  <label>Style <select id="prog"></select></label>
-  <label>Instrument <select id="inst"></select></label>
-  <label>Volume <input id="vol" type="range" min="-30" max="0" value="-8"></label>
-  <label>Reverb <input id="verb" type="range" min="0" max="1" step=".05" value=".3"></label>
-  <label>Echo <input id="echo" type="range" min="0" max="1" step=".05" value=".15"></label>
-  <label>Swap hands <input id="swap" type="checkbox" checked></label>
+  <div id="set" hidden>
+    <label>Key <select id="key"></select></label>
+    <label>Style <select id="prog"></select></label>
+    <label>Instrument <select id="inst"></select></label>
+    <label>Volume <input id="vol" type="range" min="-30" max="0" value="-8"></label>
+    <label>Reverb <input id="verb" type="range" min="0" max="1" step=".05" value=".3"></label>
+    <label>Echo <input id="echo" type="range" min="0" max="1" step=".05" value=".15"></label>
+    <label>Swap hands <input id="swap" type="checkbox" checked></label>
+    <p>Left hand: 1–4 fingers picks a chord, fist stops. Right hand: open your pinch to play.</p>
+  </div>
+  <div class="bar">
+    <div id="pads"></div>
+    <button class="rec">⏺ Rec</button>
+    <button class="snap">📸</button>
+    <button id="gear">⚙</button>
+    <button class="fs">⛶</button>
+    <button id="end">✖ End</button>
+  </div>
 </section>
 
-<h3>Saved on this page</h3>
-<div id="saved">Nothing yet. Tap Download before closing the page.</div>
+<section id="watch" class="screen" hidden>
+  <video id="theirs" autoplay playsinline></video>
+  <div class="top" id="who"></div>
+  <div class="bar">
+    <button id="hear">🔊 Sound</button>
+    <button class="rec">⏺ Rec</button>
+    <button class="snap">📸</button>
+    <button class="fs">⛶</button>
+    <button id="leave">✖ Leave</button>
+  </div>
+</section>
+
+<div id="savedBox" hidden><h3>My recordings</h3><p>Download before closing the page.</p><div id="saved"></div></div>
 </main>
 
 <script>
-const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
+const $=id=>document.getElementById(id), all=s=>document.querySelectorAll(s);
+let sayTimer;
+const say=t=>{$('status').textContent=t;clearTimeout(sayTimer);sayTimer=setTimeout(()=>$('status').textContent='',4000)};
 const MAX=8;
 const room=(new URLSearchParams(location.search).get('class')||'livewire').replace(/[^a-z0-9-]/gi,'');
 const slotId=i=>`kenzii-tms-${room}-${i}`;
+
+/* ---------- Full screen + keep phone awake ---------- */
+function full(el,on){
+  el.classList.toggle('full',on);
+  document.body.style.overflow=on?'hidden':'';
+  if(on)el.requestFullscreen?.()?.catch(()=>{});
+  else if(document.fullscreenElement)document.exitFullscreen();
+}
+all('.fs').forEach(b=>b.onclick=()=>{const el=b.closest('.screen');full(el,!el.classList.contains('full'))});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){all('.full').forEach(e=>e.classList.remove('full'));document.body.style.overflow=''}});
+let lock;
+const awake=async()=>{try{lock=await navigator.wakeLock?.request('screen')}catch{}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(running||watching))awake()});
 
 /* ---------- Music ---------- */
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const PROGS={Pop:[[0,''],[7,''],[9,'m'],[5,'']],Classic:[[0,''],[5,''],[7,''],[9,'m']],Jazz:[[2,'m7'],[7,'7'],[0,'maj7'],[9,'m7']],Sad:[[0,'m'],[8,''],[3,''],[10,'']]};
 const TYPES={'':[0,4,7],m:[0,3,7],7:[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10]};
-const INSTS={'Piano':null,'Organ':['fatsine',.02,.3],'Strings':['fatsawtooth',.3,1.5],'Flute':['sine',.1,.8],'Synth Lead':['sawtooth',.01,.6],'Ambient Pad':['fatsine',.9,2.5],'Marimba':['sine',.002,.5]};
+const INSTS={Piano:null,Organ:['fatsine',.02,.3],Strings:['fatsawtooth',.3,1.5],Flute:['sine',.1,.8],'Synth Lead':['sawtooth',.01,.6],'Ambient Pad':['fatsine',.9,2.5],Marimba:['sine',.002,.5]};
 NOTES.forEach((n,i)=>$('key').add(new Option(n,i)));
 Object.keys(PROGS).forEach(n=>$('prog').add(new Option(n)));
 Object.keys(INSTS).forEach(n=>$('inst').add(new Option(n)));
 
 let master,verb,echo,synth,mixDest,current=-1,manual=false;
 function makeSynth(){
-  synth?.releaseAll(); synth?.dispose(); current=-1;
+  synth?.releaseAll();synth?.dispose();current=-1;
   const s=INSTS[$('inst').value];
   synth=s?new Tone.PolySynth(Tone.Synth,{oscillator:{type:s[0]},envelope:{attack:s[1],release:s[2]}})
     :new Tone.Sampler({urls:{C3:'C3.mp3',C4:'C4.mp3',A4:'A4.mp3',C5:'C5.mp3'},baseUrl:'https://tonejs.github.io/audio/salamander/'});
@@ -102,7 +142,7 @@ function initAudio(){
   master=new Tone.Volume(-8).toDestination();
   verb=new Tone.Reverb(2.5).connect(master);
   echo=new Tone.FeedbackDelay('8n',.3).connect(verb);
-  makeSynth(); mix();
+  makeSynth();mix();
 }
 function mix(){
   if(!master)return;
@@ -115,28 +155,28 @@ function play(i){
   if(!synth||i===current)return;
   if(synth.loaded===false)return say('Piano is still loading…');
   stopChord();
-  const [step,type]=PROGS[$('prog').value][i];
-  const root=(+$('key').value+step)%12;
+  const [step,type]=PROGS[$('prog').value][i], root=(+$('key').value+step)%12;
   synth.triggerAttack(TYPES[type].map(x=>Tone.Frequency(60+root+x,'midi').toNote()));
-  current=i; $('chord').textContent=NOTES[root]+type;
+  current=i;$('chord').textContent=NOTES[root]+type;
 }
-['1','2','3','4','Stop'].forEach((t,i)=>{
+[1,2,3,4,'■'].forEach((t,i)=>{
   const b=document.createElement('button');
-  b.textContent=i<4?'Chord '+t:t;
+  b.textContent=t;
   b.onclick=()=>{if(i<4){play(i);manual=true}else stopChord()};
   $('pads').append(b);
 });
 $('inst').onchange=()=>master&&makeSynth();
 $('key').onchange=$('prog').onchange=stopChord;
 ['vol','verb','echo'].forEach(id=>$(id).oninput=mix);
+$('gear').onclick=()=>$('set').hidden=!$('set').hidden;
 
 /* ---------- Hand tracking ---------- */
 const me=$('me'), canvas=$('draw'), ctx=canvas.getContext('2d');
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-let hands,stream,out,micNode,running=false,choice=-1,last=-2,count=0;
+let hands,stream,out,micNode,running=false,starting=false,choice=-1,last=-2,count=0;
 function onHands(r){
   if(!running)return;
-  canvas.width=me.videoWidth; canvas.height=me.videoHeight;
+  canvas.width=me.videoWidth;canvas.height=me.videoHeight;
   const h={};
   (r.multiHandLandmarks||[]).forEach((p,i)=>{
     let side=r.multiHandedness[i].label[0];
@@ -146,12 +186,12 @@ function onHands(r){
   });
   if(h.L){
     const p=h.L, n=[8,12,16,20].filter(t=>dist(p[t],p[0])>dist(p[t-2],p[0])*1.1).length;
-    count=n===last?count+1:0; last=n;
-    if(count>3){choice=n-1; if(!n)stopChord()}
+    count=n===last?count+1:0;last=n;
+    if(count>3){choice=n-1;if(!n)stopChord()}
   }
   const pinch=h.R?dist(h.R[4],h.R[8]):0;
   if(pinch>.06&&choice>=0){
-    manual=false; play(choice);
+    manual=false;play(choice);
     const v=Math.min(1,Math.max(.2,(pinch-.06)*6));
     master.volume.rampTo(+$('vol').value+20*Math.log10(v),.1);
   }else if(current>=0&&!manual)stopChord();
@@ -162,81 +202,94 @@ async function loop(){
   if(running)requestAnimationFrame(loop);
 }
 
-/* ---------- Broadcasting ---------- */
-let host,viewer,watching=null,starting=false;
+/* ---------- START & REC ---------- */
+let host,viewer,watching=null;
 const calls=new Map(), seen=new Map(), slots={};
-
+const showCount=()=>$('watchers').textContent=`🔴 LIVE · ${calls.size} watching`;
 function claim(i){
   return new Promise((ok,no)=>{
     if(i>MAX)return no(Error('All '+MAX+' live spots are full'));
     const p=new Peer(slotId(i));
     p.once('open',()=>ok(p));
-    p.once('error',e=>{p.destroy(); e.type==='unavailable-id'?claim(i+1).then(ok,no):no(e)});
+    p.once('error',e=>{p.destroy();e.type==='unavailable-id'?claim(i+1).then(ok,no):no(e)});
   });
 }
-function drop(id){
-  calls.get(id)?.close(); calls.delete(id); seen.delete(id);
-  $('watchers').textContent=calls.size+' watching you';
-}
-$('live').onclick=async()=>{
+function drop(id){calls.get(id)?.close();calls.delete(id);seen.delete(id);showCount()}
+async function start(){
   if(running||starting)return;
-  starting=true; say('Starting…');
+  const name=$('name').value.trim();
+  if(!name){say('Enter your name first.');return $('name').focus()}
+  starting=true;
+  $('studio').hidden=false;full($('studio'),true);say('Starting…');
   try{
-    await Tone.start(); initAudio(); leave();
+    await Tone.start();initAudio();
     const video={facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:20}};
     try{stream=await navigator.mediaDevices.getUserMedia({video,audio:{echoCancellation:true,noiseSuppression:true}})}
     catch{stream=await navigator.mediaDevices.getUserMedia({video})}
-    me.srcObject=stream; $('studio').hidden=false; await me.play();
-    mixDest=Tone.context.rawContext.createMediaStreamDestination();
-    master.connect(mixDest);
-    if(stream.getAudioTracks().length){
-      micNode=Tone.context.rawContext.createMediaStreamSource(stream);
-      micNode.connect(mixDest);
-    }
+    me.srcObject=stream;await me.play();
+    const ac=Tone.context.rawContext;
+    mixDest=ac.createMediaStreamDestination();master.connect(mixDest);
+    if(stream.getAudioTracks().length){micNode=ac.createMediaStreamSource(stream);micNode.connect(mixDest)}
     out=new MediaStream([...stream.getVideoTracks(),...mixDest.stream.getAudioTracks()]);
     if(!hands){
       hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
       hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.6});
       hands.onResults(onHands);
     }
-    running=true; loop();
-    host=await claim(1);
-    const name=$('name').value.trim()||'Performer';
+    running=true;$('home').hidden=true;loop();awake();startRec();showCount();
+  }catch(e){end();say('Could not start: '+e.message);starting=false;return}
+  try{
+    const p=await claim(1);
+    if(!running){p.destroy();starting=false;return}
+    host=p;
     host.on('connection',c=>{
       c.on('data',m=>{
         seen.set(c.peer,Date.now());
         if(m==='info')c.send({name,n:calls.size});
-        if(m==='watch'){drop(c.peer); calls.set(c.peer,host.call(c.peer,out)); seen.set(c.peer,Date.now()); $('watchers').textContent=calls.size+' watching you'}
+        if(m==='watch'){drop(c.peer);calls.set(c.peer,host.call(c.peer,out));seen.set(c.peer,Date.now());showCount()}
         if(m==='stop')drop(c.peer);
       });
       c.on('close',()=>drop(c.peer));
     });
     host.on('disconnected',()=>!host.destroyed&&host.reconnect());
-    viewer?.destroy(); viewer=null; resetList();
-    $('list').textContent='You are live. End your session to watch others.';
-    $('live').hidden=true; $('end').hidden=false; say('You are LIVE 🔴');
-  }catch(e){end(); say('Could not go live: '+e.message)}
+    say('You are LIVE and recording');
+  }catch(e){$('watchers').textContent='⚠ Not live, recording only';say('Live failed: '+e.message)}
   starting=false;
-};
+}
 function end(){
-  running=false; stopRec(); stopChord();
-  host?.destroy(); host=null; calls.clear(); seen.clear();
-  micNode?.disconnect(); micNode=null;
-  if(mixDest){master.disconnect(mixDest); mixDest=null}
-  stream?.getTracks().forEach(t=>t.stop()); stream=out=null;
-  $('studio').hidden=true; $('end').hidden=true; $('live').hidden=false; $('watchers').textContent='';
-  startViewer();
+  stopRec();running=false;stopChord();full($('studio'),false);lock?.release();
+  host?.destroy();host=null;calls.clear();seen.clear();
+  micNode?.disconnect();micNode=null;
+  if(mixDest){master.disconnect(mixDest);mixDest=null}
+  stream?.getTracks().forEach(t=>t.stop());stream=out=null;
+  $('studio').hidden=$('set').hidden=true;$('home').hidden=false;
 }
 $('end').onclick=()=>{end();say('Session ended.')};
 
+/* Tap = start & rec. Hold 3 seconds = watch live. */
+const go=$('go');
+let press,downAt=0,held=0,longPressed=false;
+const release=()=>{clearTimeout(press);go.classList.remove('hold');if(downAt)held=Date.now()-downAt;downAt=0};
+go.onpointerdown=e=>{
+  if(e.button)return;
+  longPressed=false;held=0;downAt=Date.now();go.classList.add('hold');
+  press=setTimeout(()=>{longPressed=true;release();browse()},3000);
+};
+go.onpointerup=go.onpointerleave=go.onpointercancel=release;
+go.onclick=e=>{
+  release();
+  if(e.detail&&longPressed)return;
+  if(e.detail&&held>700)return say('Keep holding for 3 seconds to watch.');
+  start();
+};
+go.oncontextmenu=e=>e.preventDefault();
+
 /* ---------- Watching ---------- */
-function resetList(){
+function browse(){
+  if(running||starting)return;
+  $('home').hidden=true;$('browse').hidden=false;
   Object.keys(slots).forEach(k=>delete slots[k]);
-  $('total').textContent=0;
-}
-function startViewer(){
-  if(viewer||running)return;
-  resetList();
+  $('total').textContent=0;$('list').textContent='Looking for performers…';
   viewer=new Peer();
   viewer.on('open',poll);
   viewer.on('call',call=>{
@@ -244,14 +297,15 @@ function startViewer(){
     call.answer();
     call.on('stream',s=>{
       $('theirs').srcObject=s;
-      $('theirs').play().catch(()=>say('Tap ▶ on the video to hear.'));
+      $('theirs').play().catch(()=>say('Tap 🔊 Sound to start.'));
     });
   });
   viewer.on('disconnected',()=>viewer&&!viewer.destroyed&&viewer.reconnect());
   viewer.on('error',e=>{if(e.type!=='peer-unavailable')say('Connection: '+e.type)});
 }
+$('back').onclick=()=>{leave();viewer?.destroy();viewer=null;$('browse').hidden=true;$('home').hidden=false};
 function poll(){
-  if(!viewer?.open||running)return;
+  if(!viewer?.open)return;
   const now=Date.now();
   for(let i=1;i<=MAX;i++){
     const s=slots[i];
@@ -272,7 +326,6 @@ function render(){
   $('list').replaceChildren(...on.map(s=>{
     const b=document.createElement('button');
     b.textContent=`🔴 ${s.name} (${s.n} watching)`;
-    b.className=s.c.peer===watching?'on':'';
     b.onclick=()=>watch(s);
     return b;
   }));
@@ -281,17 +334,18 @@ function render(){
 }
 function watch(s){
   leave();
-  watching=s.c.peer; s.c.send('watch');
-  $('watch').hidden=false; $('who').textContent='Watching '+s.name;
-  render();
+  watching=s.c.peer;s.c.send('watch');
+  $('watch').hidden=false;$('who').textContent='Watching '+s.name;
+  full($('watch'),true);awake();
 }
 function leave(){
   if(!watching)return;
   stopRec();
   Object.values(slots).find(s=>s.c.peer===watching&&s.c.open)?.c.send('stop');
-  watching=null; $('theirs').srcObject=null; $('watch').hidden=true;
+  watching=null;$('theirs').srcObject=null;full($('watch'),false);$('watch').hidden=true;lock?.release();
 }
-$('leave').onclick=()=>{leave();render()};
+$('leave').onclick=leave;
+$('hear').onclick=()=>{$('theirs').muted=false;$('theirs').play()};
 setInterval(()=>{
   poll();
   if(running)seen.forEach((t,id)=>Date.now()-t>15000&&drop(id));
@@ -299,12 +353,12 @@ setInterval(()=>{
 
 /* ---------- Record, screenshot, save ---------- */
 let rec,timer;
+const recLabel=on=>all('.rec').forEach(b=>{b.textContent=on?'⏹ Stop':'⏺ Rec';b.classList.toggle('on',on)});
 function keep(blob,name,tag){
-  if($('saved').firstChild.nodeType===3)$('saved').textContent='';
   const box=document.createElement('div'), media=document.createElement(tag), a=document.createElement('a');
   media.src=a.href=URL.createObjectURL(blob);
   if(tag==='video'){media.controls=true;media.playsInline=true}
-  a.download=name; a.textContent='⬇ Download'; a.className='btn';
+  a.download=name;a.textContent='⬇ Download';a.className='btn';
   box.append(media,a);
   const file=new File([blob],name,{type:blob.type});
   if(navigator.canShare?.({files:[file]})){
@@ -313,43 +367,40 @@ function keep(blob,name,tag){
     b.onclick=()=>navigator.share({files:[file]}).catch(()=>{});
     box.append(b);
   }
-  $('saved').prepend(box);
+  $('saved').prepend(box);$('savedBox').hidden=false;
+  say('Saved. Find it under My recordings.');
 }
-function stopRec(){if(rec?.state==='recording')rec.stop()}
-$('rec').onclick=()=>{
-  if(rec?.state==='recording')return stopRec();
+function startRec(){
   const src=out||$('theirs').srcObject;
-  if(!src)return say('Go live or watch someone first.');
-  if(!window.MediaRecorder)return say('Recording is not supported in this browser.');
+  if(!src||!window.MediaRecorder)return say('Cannot record right now.');
   const mime=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
   const parts=[];
   rec=new MediaRecorder(src,mime?{mimeType:mime}:{});
   rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
   rec.onstop=()=>{
-    clearTimeout(timer); $('rec').textContent='⏺ Record'; $('rec').className='';
+    clearTimeout(timer);recLabel(false);
     if(!parts.length)return;
     const type=(parts[0].type||mime).split(';')[0];
     keep(new Blob(parts,{type}),`performance-${Date.now()}.${type.includes('mp4')?'mp4':'webm'}`,'video');
   };
-  rec.start(1000);
-  timer=setTimeout(stopRec,300000);
-  $('rec').textContent='⏹ Stop recording'; $('rec').className='on';
-};
-$('snap').onclick=()=>{
+  rec.start(1000);timer=setTimeout(stopRec,300000);recLabel(true);
+}
+function stopRec(){if(rec?.state==='recording')rec.stop()}
+all('.rec').forEach(b=>b.onclick=()=>rec?.state==='recording'?stopRec():startRec());
+all('.snap').forEach(btn=>btn.onclick=()=>{
   const v=running?me:$('theirs');
-  if(!v.videoWidth)return say('Go live or watch someone first.');
+  if(!v.videoWidth)return say('No video yet.');
   const c=document.createElement('canvas'), x=c.getContext('2d');
-  c.width=v.videoWidth; c.height=v.videoHeight;
+  c.width=v.videoWidth;c.height=v.videoHeight;
   if(running){x.translate(c.width,0);x.scale(-1,1)}
   x.drawImage(v,0,0);
   c.toBlob(b=>keep(b,`shot-${Date.now()}.png`,'img'),'image/png');
-};
+});
 $('invite').onclick=()=>{
-  const u=new URL(location.href); u.searchParams.set('class',room);
+  const u=new URL(location.href);u.searchParams.set('class',room);
   navigator.clipboard.writeText(u.href).then(()=>say('Link copied.'),()=>prompt('Copy this link',u.href));
 };
 addEventListener('pagehide',()=>{host?.destroy();viewer?.destroy()});
-startViewer();
 </script>
 </body>
 </html>
