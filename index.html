@@ -87,24 +87,13 @@ button{cursor:pointer}button:hover{border-color:var(--a)}
 </div>
 
 <section id="viewer" hidden>
-<h2>Live performance</h2><p id="vstatus" role="status">Connecting…</p>
+<h2>Idiot why yu kam lo hia? em secret hap blo Mckenzie lo watch eh </h2><p id="vstatus" role="status">Connecting…</p>
 <div class="stage"><video id="remote" autoplay playsinline></video></div>
-<p class="center"><button id="hear" hidden>Tap to hear</button> <button id="full">Fullscreen</button> <button id="leave">Leave</button></p>
+<p class="center"><button id="hear" hidden>Tap na harim</button> <button id="full">Fullscreen</button> <button id="leave">Ok dis lo hia na go</button></p>
 </section>
 </main>
 
 <script>
-/* SETUP
-Host this file on an HTTPS site (GitHub Pages, Netlify, Render static). Everyone opens that same address.
-CHANNEL is the live room. Change it to your own unique letters, numbers and dashes.
-ICE_SERVERS (optional): add a TURN server if phones on mobile data cannot connect.
-Supabase (optional): fill in PUBLIC values only, enable Anonymous sign-ins, then run:
-create table recordings(id uuid primary key,user_id uuid not null default auth.uid() references auth.users,title text,storage_path text,duration int,file_size bigint,mime_type text,created_at timestamptz default now());
-alter table recordings enable row level security;
-create policy own_rows on recordings for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
-insert into storage.buckets(id,name,public) values('touchless-recordings','touchless-recordings',false);
-create policy own_files on storage.objects for all to authenticated using(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text);
-*/
 const CONFIG={CHANNEL:'tms-studio-k7q2m9x4',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',ICE_SERVERS:[]};
 
 const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
@@ -438,7 +427,7 @@ function watch(){
 }
 $('leave').onclick=()=>{
   watching=false;dropViewer();wake?.release().catch(()=>{});wake=null;
-  $('viewer').hidden=true;$('studio').hidden=false;say('Tap to go live. Hold 3 seconds to watch.');
+  $('viewer').hidden=true;$('studio').hidden=false;say('');
 };
 $('hear').onclick=()=>{remote.muted=false;playRemote()};
 $('full').onclick=()=>remote.requestFullscreen?remote.requestFullscreen():remote.webkitEnterFullscreen?.();
@@ -447,13 +436,13 @@ $('full').onclick=()=>remote.requestFullscreen?remote.requestFullscreen():remote
 let press,downAt=0,longPressed=false;
 const go=$('go'),cancel=()=>clearTimeout(press);
 go.onpointerdown=e=>{
-  if(e.button)return;cancel();longPressed=false;downAt=Date.now();say('Keep holding to watch…');
+  if(e.button)return;cancel();longPressed=false;downAt=Date.now();say('');
   press=setTimeout(()=>{longPressed=true;watch()},3000);
 };
 go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
 go.onclick=e=>{
   cancel();
-  if(e.detail&&(longPressed||Date.now()-downAt>600)){longPressed=false;say('Tap to go live. Hold 3 seconds to watch.');return}
+  if(e.detail&&(longPressed||Date.now()-downAt>600)){longPressed=false;say('');return}
   start();
 };
 go.oncontextmenu=e=>e.preventDefault();
