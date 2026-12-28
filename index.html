@@ -2,34 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Touchless Music Studio</title>
-<meta name="claude:search" content="A touchless, camera-based music studio. Hand gestures over a webcam play chords, switch instruments and trigger effects with no mouse or keyboard. Works on phone or laptop: start a session to broadcast your camera and music live over WebRTC (peer-to-peer, no backend), share the invite link, and anyone who opens it on any device — phone, laptop, tablet — can watch and listen live. Also includes an on-screen piano, a mixer with reverb/delay/chorus/distortion, and local-only recordings saved to the device's browser storage.">
-<style>
-:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-:root{--bg:#060817;--panel:#10152bcc;--a:#4de8ff;--b:#a579ff;--c:#ff79c6;--t:#eef3ff;--line:#ffffff1c;--f:#151b36}
+:root{--bg:#060817;--panel:#10152bdd;--a:#4de8ff;--b:#a579ff;--c:#ff79c6;--t:#eef3ff;--line:#ffffff1c;--f:#151b36}
 body.light{--bg:#f2f5ff;--panel:#fff;--a:#08788a;--b:#6436c9;--c:#b31f6d;--t:#111827;--line:#0002;--f:#eef1fb}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#6436c933,transparent 60%),var(--bg);color:var(--t);font:14px 'Segoe UI',sans-serif;min-height:100vh}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(circle at top,#6436c933,transparent 60%),var(--bg);color:var(--t);font:14px 'Segoe UI',system-ui,sans-serif;min-height:100vh}
 main{max-width:1200px;margin:auto;padding:14px}h1{margin:0;color:var(--a)}h2{font-size:13px;text-transform:uppercase;color:var(--b);margin:0 0 8px}
+.center{text-align:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin-top:12px}
 section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
 label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
-select,button,input[type=number]{background:var(--f);color:var(--t);border:1px solid var(--line);border-radius:10px;padding:8px;transition:.2s}button{cursor:pointer}button:hover{border-color:var(--a)}
+select,button,input[type=number]{background:var(--f);color:var(--t);border:1px solid var(--line);border-radius:10px;padding:8px}
+button{cursor:pointer}button:hover{border-color:var(--a)}
 #go{display:block;margin:12px auto 4px;padding:16px 40px;font-weight:700;border-color:var(--c);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.center{text-align:center}.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
-.stage video,.stage canvas{position:absolute;width:100%;height:100%;object-fit:cover}.mirror{transform:scaleX(-1)}
-#flags{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;text-align:right;font-weight:700;color:var(--c);z-index:5}
+.stage{position:relative;aspect-ratio:16/9;max-height:70vh;margin:auto;background:#000;border-radius:16px;overflow:hidden}
+.stage video,.stage canvas{position:absolute;width:100%;height:100%;object-fit:contain}.mirror{transform:scaleX(-1)}
+#flags{position:fixed;top:8px;right:10px;text-align:right;font-weight:700;color:var(--c);z-index:5}
 #chord{font-size:2rem;color:var(--a);text-align:center}
-#keys{display:flex;overflow-x:auto;margin-top:12px}#keys button{flex:1;min-width:30px;height:90px;border-radius:0 0 7px 7px;background:#eee;color:#111;touch-action:none}
-#keys button.black{background:#222;color:#fff;height:60px}#keys button.scale{border-bottom:5px solid var(--b)}#keys button.on{background:var(--a)}
-[hidden]{display:none!important}.card{border-top:1px solid var(--line);padding:8px 0}.card video{width:100%}
+#keys{display:flex;overflow-x:auto;margin-top:12px}
+#keys button{flex:1 0 30px;height:90px;padding:0;border-radius:0 0 7px 7px;background:#eee;color:#111;touch-action:none;user-select:none;-webkit-user-select:none}
+#keys button.black{background:#222;color:#fff;height:60px}#keys button.scale{border-bottom:5px solid var(--b)}#keys button.on{background:var(--a);color:#111}
+.card{border-top:1px solid var(--line);padding:8px 0}.card video{width:100%}.card button{margin:4px 4px 0 0}
+#viewer .stage{aspect-ratio:auto;height:72vh;max-height:none}
 </style>
 </head>
 <body>
@@ -38,7 +39,7 @@ select,button,input[type=number]{background:var(--f);color:var(--t);border:1px s
 <header class="center"><h1>Touchless Music Studio</h1><div>Create Music. Move Freely.</div></header>
 
 <div id="studio">
-<button id="go">START </button>
+<button id="go">START</button>
 <div class="center"></div>
 <p class="center"><button id="end" hidden>End session</button> <button id="copy" hidden></button> <button id="theme">Theme</button> <button id="midi">Enable MIDI</button></p>
 <p class="center" id="status" role="status">Use headphones to avoid feedback.</p>
@@ -73,80 +74,120 @@ select,button,input[type=number]{background:var(--f);color:var(--t);border:1px s
 
 <section><h2>Performance</h2>
 <label>BPM <input id="bpm" type="number" min="40" max="220" value="100"></label>
-<label>Metronome (local) <input id="metro" type="checkbox"></label>
+<label>Metronome (only you hear it) <input id="metro" type="checkbox"></label>
 <label>Sustain <input id="sus" type="checkbox"></label>
 <label>Swap left/right hands <input id="swap" type="checkbox" checked></label>
-<p>Right pinch: open wider for more volume, close to stop.</p></section>
+<p>Choose a chord with your left hand, then pinch with your right. Open wider for more volume, close to stop.</p></section>
 
 <section><h2>Gesture configuration</h2><div id="gest"></div></section>
 
-<section><h2>My Recordings</h2><button id="refresh">Refresh</button><div id="list"></div></section>
+<section><h2>My Recordings</h2><p>Each recording is up to 60 seconds.</p><button id="refresh">Refresh / retry uploads</button><p id="uid"></p><div id="list">No recordings yet.</div></section>
 </div>
 <div id="keys"></div>
 </div>
 
 <section id="viewer" hidden>
-<h2>Live performance</h2><p id="vstatus">Connecting…</p><div class="stage" id="remote"></div>
-<p><button id="hear">Tap to hear</button> <button id="full">Fullscreen</button> <button id="vcopy"></button> <button id="leave">Leave</button></p>
+<h2>Live performance</h2><p id="vstatus" role="status">Connecting…</p>
+<div class="stage"><video id="remote" autoplay playsinline></video></div>
+<p class="center"><button id="hear" hidden>Tap to hear</button> <button id="full">Fullscreen</button> <button id="leave">Leave</button></p>
 </section>
 </main>
 
 <script>
-/* No backend server and no Supabase: recordings stay only on this device (IndexedDB),
-   and live broadcasting uses PeerJS's free public signalling server for direct,
-   peer-to-peer video/audio — nothing to host or configure. Anyone with the invitation
-   link can open it and watch; there is no directory of who's currently live, so a
-   viewer needs that link (or the room code in it) rather than discovering a broadcast
-   from a blank "watch" press. */
+/* SETUP
+Live video works with no setup. Host this file on any HTTPS site (GitHub Pages, Netlify, Render static).
+PeerJS's free public server introduces the two phones; video and sound travel over WebRTC.
+
+ICE_SERVERS (optional): add your own TURN server if viewers on mobile data cannot connect, e.g.
+  [{urls:'stun:stun.l.google.com:19302'},{urls:'turn:HOST:3478',username:'USER',credential:'PASS'}]
+
+Cloud recordings (optional): fill in the Supabase PUBLIC values (never the service-role key),
+enable Anonymous sign-ins, then run:
+create table recordings(id uuid primary key,user_id uuid not null default auth.uid() references auth.users,title text,storage_path text,duration int,file_size bigint,mime_type text,created_at timestamptz default now());
+alter table recordings enable row level security;
+create policy own_rows on recordings for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+insert into storage.buckets(id,name,public) values('touchless-recordings','touchless-recordings',false);
+create policy own_files on storage.objects for all to authenticated using(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text);
+*/
+const CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:'',ICE_SERVERS:[]};
+
 const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+/* ---------- Music data ---------- */
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const TYPES={'':[0,4,7],m:[0,3,7],dim:[0,3,6],aug:[0,4,8],sus2:[0,2,7],sus4:[0,5,7],7:[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10],dim7:[0,3,6,9],add9:[0,4,7,14]};
 const SCALES={Major:[0,2,4,5,7,9,11],Minor:[0,2,3,5,7,8,10],'Harmonic minor':[0,2,3,5,7,8,11],'Major pentatonic':[0,2,4,7,9],Blues:[0,3,5,6,7,10]};
 const PROGS={'Classic I–IV–V–vi':[[0,''],[5,''],[7,''],[9,'m']],'Pop I–V–vi–IV':[[0,''],[7,''],[9,'m'],[5,'']],'50s I–vi–IV–V':[[0,''],[9,'m'],[5,''],[7,'']],'Jazz ii–V–I–vi':[[2,'m7'],[7,'7'],[0,'maj7'],[9,'m7']],'Minor i–VI–III–VII':[[0,'m'],[8,''],[3,''],[10,'']],'Minor i–iv–v–i':[[0,'m'],[5,'m'],[7,'m'],[0,'m']]};
-function options(id,list,values=list){list.forEach((x,i)=>$(id).add(new Option(x,values[i])))}
-options('key',NOTES,[...NOTES.keys()]);options('root',NOTES,[...NOTES.keys()]);options('scale',Object.keys(SCALES));options('prog',Object.keys(PROGS));
-options('type',['major','minor',...Object.keys(TYPES).filter(k=>k&&k!=='m')],['','m',...Object.keys(TYPES).filter(k=>k&&k!=='m')]);
-
 /* name, oscillator, attack, release */
 const INST=[['Grand Piano'],['Electric Piano','fmsine',.01,1.2],['Acoustic Piano','triangle',.005,1],['Electric Guitar','fmsawtooth',.01,.8],['Acoustic Guitar','triangle',.005,.7],['Violin','sawtooth',.12,.8],['Cello','fatsawtooth',.2,1],['String Ensemble','fatsawtooth',.35,1.8],['Flute','sine',.1,.8],['Saxophone','fmsquare',.05,.5],['Trumpet','square',.05,.4],['Organ','fatsine',.02,.2],['Synth Lead','sawtooth',.01,.6],['Ambient Pad','fatsine',.9,2.5],['Choir Pad','fattriangle',.6,2],['Deep Bass','sine',.02,.8],['Synth Bass','square',.01,.4],['Drum Kit','drum',.001,.4],['Electronic Drums','drum',.001,.9],['Marimba','sine',.002,.5],['Harp','triangle',.002,1.8]];
+
+function options(id,labels,values=labels){labels.forEach((x,i)=>$(id).add(new Option(x,values[i])))}
+options('key',NOTES,[...NOTES.keys()]);options('root',NOTES,[...NOTES.keys()]);
+options('scale',Object.keys(SCALES));options('prog',Object.keys(PROGS));
+const extra=Object.keys(TYPES).filter(k=>k&&k!=='m');
+options('type',['major','minor',...extra],['','m',...extra]);
 const names=INST.map((x,i)=>x[0]+(i?' (synth)':' (sampled)'));
 ['i1','i2'].forEach(id=>options(id,names,[...names.keys()]));$('i2').value=7;
 
-let audio,held=new Set(),chordKey='',midiOut;
-const FX={};
-function makeSynth(i,dest,slot){
-  const [name,type,attack,release]=INST[i];
+/* ---------- Audio engine ---------- */
+let audio,midiOut,chordKey='';
+const FX={}, held=new Map(); /* note -> set of sources holding it */
+
+function makeSynth(i,dest){
+  const [,type,attack,release]=INST[i];
   if(!i){
     const fallback=new Tone.PolySynth(Tone.Synth).connect(dest);
-    const s=new Tone.Sampler({urls:{C2:'C2.mp3',C3:'C3.mp3',C4:'C4.mp3','D#4':'Ds4.mp3','F#4':'Fs4.mp3',A4:'A4.mp3',C5:'C5.mp3'},baseUrl:'https://tonejs.github.io/audio/salamander/',onload:()=>{if(audio[slot]===s){release_();audio[slot]=s;say('Grand Piano loaded.')}else fallback.dispose()},onerror:()=>say('Grand Piano unavailable: using synthesised fallback.')}).connect(dest);
-    say('Loading piano; synthesised fallback until ready.');
-    return new Proxy(s,{get(t,p){const x=t.loaded?t:fallback;return typeof x[p]==='function'?x[p].bind(x):x[p]}});
+    let ready=false,gone=false;
+    const piano=new Tone.Sampler({urls:{C2:'C2.mp3',C3:'C3.mp3',C4:'C4.mp3','D#4':'Ds4.mp3','F#4':'Fs4.mp3',A4:'A4.mp3',C5:'C5.mp3'},baseUrl:'https://tonejs.github.io/audio/salamander/',
+      onload:()=>{if(gone)return;fallback.releaseAll();ready=true;say('Grand Piano loaded.')},
+      onerror:()=>say('Grand Piano unavailable: using synth fallback.')}).connect(dest);
+    const cur=()=>ready?piano:fallback;
+    return{
+      triggerAttack:(...a)=>cur().triggerAttack(...a),
+      triggerRelease:(...a)=>cur().triggerRelease(...a),
+      triggerAttackRelease:(...a)=>cur().triggerAttackRelease(...a),
+      releaseAll:()=>{fallback.releaseAll();piano.releaseAll()},
+      dispose:()=>{gone=true;fallback.dispose();piano.dispose()}
+    };
   }
   const o={envelope:{attack,release,sustain:type==='drum'?0:.6}};
   if(type!=='drum')o.oscillator={type};
   return new Tone.PolySynth(type==='drum'?Tone.MembraneSynth:Tone.Synth,o).connect(dest);
 }
+
 function initAudio(){
   if(audio)return;
-  const limiter=new Tone.Limiter(-2).toDestination(),vol=new Tone.Volume(-8).connect(limiter),pan=new Tone.Panner().connect(vol),eq=new Tone.EQ3().connect(pan);
-  FX.Reverb=new Tone.Reverb(2.5);FX.Delay=new Tone.FeedbackDelay('8n',.3);FX.Chorus=new Tone.Chorus(3,2.5,.6).start();FX.Distortion=new Tone.Distortion(.5);FX.Modulation=new Tone.Vibrato(5,.2);
-  const hp=new Tone.Filter(20,'highpass'),lp=new Tone.Filter(18000,'lowpass');
+  const limiter=new Tone.Limiter(-2).toDestination();
+  const vol=new Tone.Volume(-8).connect(limiter);
+  const expr=new Tone.Volume(0).connect(vol); /* pinch loudness, separate from Master */
+  const pan=new Tone.Panner().connect(expr), eq=new Tone.EQ3().connect(pan);
+  FX.Reverb=new Tone.Reverb(2.5);FX.Delay=new Tone.FeedbackDelay('8n',.3);FX.Chorus=new Tone.Chorus(3,2.5,.6).start();
+  FX.Distortion=new Tone.Distortion(.5);FX.Modulation=new Tone.Vibrato(5,.2);
+  const hp=new Tone.Filter(20,'highpass'), lp=new Tone.Filter(18000,'lowpass');
   hp.chain(lp,FX.Distortion,FX.Modulation,FX.Chorus,FX.Delay,FX.Reverb,eq);
   const strip=()=>{const c=new Tone.Volume().connect(hp),f=new Tone.Filter(8000,'lowpass').connect(c);return{c,f}};
-  audio={vol,pan,eq,hp,lp,limiter,s:[strip(),strip(),strip()]};
-  audio.i1=makeSynth(+$('i1').value,audio.s[0].f,'i1');audio.i2=makeSynth(+$('i2').value,audio.s[1].f,'i2');
+  audio={limiter,vol,expr,pan,eq,hp,lp,s:[strip(),strip(),strip()]};
+  audio.i1=makeSynth(+$('i1').value,audio.s[0].f);
+  audio.i2=makeSynth(+$('i2').value,audio.s[1].f);
   audio.bass=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'triangle'}}).connect(audio.s[2].f);
   const click=new Tone.MembraneSynth({volume:-14}).toDestination();
   new Tone.Loop(t=>click.triggerAttackRelease('C5','32n',t),'4n').start(0);
   mix();
 }
+const ready=async()=>{await Tone.start();initAudio()};
+
 const RANGES=[['Reverb',0,1,.3],['Delay',0,1,.25],['Chorus',0,1,.4],['Distortion',0,1,.2],['Modulation',0,1,.3],['Low-pass',200,18000,4000],['High-pass',20,2000,200],['EQ low',-12,12,0],['EQ mid',-12,12,0],['EQ high',-12,12,0],['Pan',-1,1,0]];
 RANGES.forEach(([n,min,max,v],i)=>{const l=document.createElement('label');l.innerHTML=`${n}<span>${i<7?`<input type="checkbox" id="on${i}" ${i?'':'checked'} aria-label="Enable ${n}">`:''}<input type="range" id="x${i}" min="${min}" max="${max}" step="${max>2?1:.01}" value="${v}"></span>`;$('fx').append(l)});
+
 function mix(){
   if(!audio)return;
   ['Reverb','Delay','Chorus','Distortion','Modulation'].forEach((n,i)=>FX[n].wet.value=$('on'+i).checked?+$('x'+i).value:0);
-  audio.lp.frequency.value=$('on5').checked?+$('x5').value:18000;audio.hp.frequency.value=$('on6').checked?+$('x6').value:20;
-  ['low','mid','high'].forEach((b,i)=>audio.eq[b].value=+$('x'+(7+i)).value);audio.pan.pan.value=+$('x10').value;
+  audio.lp.frequency.value=$('on5').checked?+$('x5').value:18000;
+  audio.hp.frequency.value=$('on6').checked?+$('x6').value:20;
+  ['low','mid','high'].forEach((b,i)=>audio.eq[b].value=+$('x'+(7+i)).value);
+  audio.pan.pan.value=+$('x10').value;
   audio.vol.volume.value=+$('master').value;audio.vol.mute=$('mute').checked;
   [1,2,3].forEach((n,i)=>audio.s[i].c.volume.value=+$('v'+n).value);
   [1,2].forEach((n,i)=>audio.s[i].f.frequency.value=+$('f'+n).value);
@@ -154,50 +195,79 @@ function mix(){
   $('metro').checked?Tone.Transport.start():Tone.Transport.stop();
 }
 document.querySelectorAll('input').forEach(e=>e.addEventListener('input',mix));
+
 const midiNum=n=>Tone.Frequency(n).toMidi();
-function note(n,on,v=.7){
-  if(!audio||on===held.has(n))return;
-  const f=on?'triggerAttack':'triggerRelease',args=on?[n,undefined,v]:[n];
-  audio.i1[f](...args);if($('dual').checked||!on)audio.i2[f](...args);
-  midiOut?.send([on?144:128,midiNum(n),on?Math.round(v*127):0]);
-  on?held.add(n):held.delete(n);
-}
-function release_(){
+function noteOn(n,src,v=.7){
   if(!audio)return;
-  [...held].forEach(n=>note(n,false));audio.i1?.releaseAll();audio.i2?.releaseAll();audio.bass?.releaseAll();chordKey='';$('chord').textContent='—';
+  if(held.has(n)){held.get(n).add(src);return}
+  held.set(n,new Set([src]));
+  audio.i1.triggerAttack(n,undefined,v);
+  if($('dual').checked)audio.i2.triggerAttack(n,undefined,v);
+  midiOut?.send([144,midiNum(n),Math.round(v*127)]);
+}
+function noteOff(n,src){
+  const s=held.get(n);if(!s)return;
+  s.delete(src);if(s.size)return;
+  held.delete(n);
+  audio.i1.triggerRelease(n);audio.i2.triggerRelease(n);
+  midiOut?.send([128,midiNum(n),0]);
+}
+function stopChord(){
+  [...held.keys()].forEach(n=>noteOff(n,'chord'));
+  audio?.bass.releaseAll();audio?.expr.volume.rampTo(0,.05);
+  chordKey='';$('chord').textContent='—';
+}
+function panic(){
+  stopChord();
+  held.forEach((_,n)=>midiOut?.send([128,midiNum(n),0]));held.clear();
+  audio?.i1.releaseAll();audio?.i2.releaseAll();
 }
 function chord(v=.7){
+  if(!audio)return;
   const r=+$('root').value,t=$('type').value,notes=TYPES[t].map(x=>(+$('oct').value+1)*12+r+x);
   for(let i=0;i<Math.min(+$('inv').value,notes.length-1);i++)notes.push(notes.shift()+12);
   const key=notes+t;if(key===chordKey)return;
-  release_();chordKey=key;
-  notes.forEach(m=>note(Tone.Frequency(m,'midi').toNote(),true,v));
+  stopChord();chordKey=key;
+  notes.forEach(m=>noteOn(Tone.Frequency(m,'midi').toNote(),'chord',v));
   audio.bass.triggerAttack(Tone.Frequency(36+r,'midi').toNote(),undefined,v*.6);
   $('chord').textContent=NOTES[r]+t;
 }
-['i1','i2'].forEach((id,k)=>$(id).onchange=()=>{if(!audio)return;release_();audio[id].dispose();audio[id]=makeSynth(+$(id).value,audio.s[k].f,id)});
-['root','type','oct','inv','dual'].forEach(id=>$(id).onchange=release_);
-$('play').onclick=async()=>{await Tone.start();initAudio();chordKey?release_():chord()};
+['i1','i2'].forEach((id,k)=>$(id).onchange=()=>{if(!audio)return;panic();audio[id].dispose();audio[id]=makeSynth(+$(id).value,audio.s[k].f)});
+['root','type','oct','inv','dual'].forEach(id=>$(id).onchange=panic);
+$('play').onclick=async()=>{await ready();chordKey?stopChord():chord()};
 function slot(i){const [step,t]=PROGS[$('prog').value][i];$('root').value=(+$('key').value+step)%12;$('type').value=t}
 
+/* ---------- Keyboard ---------- */
 const keyMap='awsedftgyhujk';
+const noteName=i=>NOTES[i%12]+(+$('oct').value+Math.floor(i/12));
 for(let i=0;i<24;i++){
-  const b=document.createElement('button'),n=()=>NOTES[i%12]+(+$('oct').value+Math.floor(i/12));
-  b.textContent=NOTES[i%12];b.dataset.pc=i%12;if(b.textContent[1])b.className='black';
-  let playing;const up=()=>{if(playing){note(playing,false);playing=null}b.classList.remove('on')};
-  b.onpointerdown=async()=>{b.classList.add('on');await Tone.start();initAudio();if(b.classList.contains('on'))note(playing=n(),true)};
+  const b=document.createElement('button');b.textContent=NOTES[i%12];b.dataset.pc=i%12;if(b.textContent[1])b.className='black';
+  let playing=null,pressed=false;
+  const up=()=>{pressed=false;if(playing){noteOff(playing,'touch'+i);playing=null}b.classList.remove('on')};
+  b.onpointerdown=async()=>{pressed=true;b.classList.add('on');await ready();if(pressed&&!playing){playing=noteName(i);noteOn(playing,'touch'+i)}};
   b.onpointerup=b.onpointerleave=b.onpointercancel=up;$('keys').append(b);
 }
 function paintScale(){[...$('keys').children].forEach(b=>b.classList.toggle('scale',SCALES[$('scale').value].includes((b.dataset.pc-$('key').value+12)%12)))}
 $('key').onchange=$('scale').onchange=paintScale;paintScale();
 const down={};
-onkeydown=e=>{const i=keyMap.indexOf(e.key);if(i<0||e.repeat||e.ctrlKey||e.metaKey||/SELECT|INPUT/.test(e.target.tagName)||!$('viewer').hidden)return;Tone.start();initAudio();down[i]=NOTES[i%12]+(+$('oct').value+Math.floor(i/12));note(down[i],true)};
-onkeyup=e=>{const i=keyMap.indexOf(e.key);if(down[i]){note(down[i],false);delete down[i]}};
+addEventListener('keydown',async e=>{
+  const i=keyMap.indexOf(e.key.toLowerCase());
+  if(i<0||e.repeat||e.ctrlKey||e.metaKey||/SELECT|INPUT/.test(e.target.tagName)||!$('viewer').hidden)return;
+  const n=noteName(i);down[i]=n;await ready();
+  if(down[i]===n)noteOn(n,'pc'+i);
+});
+addEventListener('keyup',e=>{const i=keyMap.indexOf(e.key.toLowerCase());if(down[i]){noteOff(down[i],'pc'+i);delete down[i]}});
 
+/* ---------- Gestures ---------- */
 const GESTURES=['Fist','Thumb up','Index','Thumb + index','Thumb + two','Two fingers','Three fingers','Open palm','Pinch'];
 const ACTIONS=['None','Chord 1','Chord 2','Chord 3','Chord 4','Next root','Next type','Next octave','Arpeggio','Toggle modulation','Stop'];
 const defaults={L:{Fist:'Stop','Thumb up':'Chord 1',Index:'Chord 2','Thumb + index':'Chord 3','Thumb + two':'Chord 4','Two fingers':'Next type','Open palm':'Next octave',Pinch:'Next root'},R:{'Three fingers':'Arpeggio','Two fingers':'Toggle modulation'}};
-['L','R'].forEach(h=>GESTURES.forEach(g=>{const l=document.createElement('label');l.textContent=(h==='L'?'Left: ':'Right: ')+g;const s=document.createElement('select');s.id=h+g;ACTIONS.forEach(a=>s.add(new Option(a)));s.value=defaults[h][g]||'None';l.append(s);$('gest').append(l)}));
+['L','R'].forEach(h=>GESTURES.forEach(g=>{
+  const l=document.createElement('label');l.textContent=(h==='L'?'Left: ':'Right: ')+g;
+  const s=document.createElement('select');s.id=h+g;ACTIONS.forEach(a=>s.add(new Option(a)));
+  s.value=load(h+g)||defaults[h][g]||'None';s.onchange=()=>save(h+g,s.value);
+  l.append(s);$('gest').append(l);
+}));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function gesture(p){
   const up=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])*1.1),thumb=dist(p[4],p[17])>dist(p[3],p[17])*1.1,n=up.filter(Boolean).length;
@@ -209,7 +279,7 @@ function gesture(p){
   return n===3?'Three fingers':'';
 }
 const state={L:{},R:{}};let chosen=false,particles=[];
-function stable(h,g){
+function stable(h,g){ /* act once a gesture holds for 5 frames */
   const s=state[h];if(s.raw!==g){s.raw=g;s.count=0}
   if(++s.count!==5||s.g===g)return;
   s.g=g;const a=g&&$(h+g)?.value;
@@ -217,180 +287,290 @@ function stable(h,g){
   if(!a||a==='None'||Date.now()-(s.at||0)<600)return;s.at=Date.now();
   const next=id=>{const e=$(id);e.selectedIndex=(e.selectedIndex+1)%e.length};
   if(a.startsWith('Chord'))slot(a.slice(-1)-1);
-  else if(a==='Next root')next('root');else if(a==='Next type')next('type');else if(a==='Next octave')next('oct');
-  else if(a==='Toggle modulation'){$('on4').checked^=1;mix()}
-  else if(a==='Stop'){release_()}
+  else if(a==='Next root')next('root');
+  else if(a==='Next type')next('type');
+  else if(a==='Next octave')next('oct');
+  else if(a==='Toggle modulation'){$('on4').checked=!$('on4').checked;mix()}
+  else if(a==='Stop')panic();
   else if(a==='Arpeggio')TYPES[$('type').value].forEach((x,i)=>audio.i1.triggerAttackRelease(Tone.Frequency(72+ +$('root').value+x,'midi').toNote(),'16n',Tone.now()+i*.12));
 }
 
+/* ---------- Camera session ---------- */
 const video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
-let hands,stream,room,recorder,recTimer,mixDest,micNode,running=false,starting=false,frame;
+let hands,stream,recorder,recTimer,mixDest,micNode,wake,frame,running=false,starting=false;
+
 function onHands(r){
   if(!running)return;
-  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight}
+  ctx.clearRect(0,0,canvas.width,canvas.height);
   const h={};
-  (r.multiHandLandmarks||[]).forEach((p,i)=>{let l=r.multiHandedness[i].label[0];if($('swap').checked)l=l==='L'?'R':'L';h[l]=p;drawConnectors(ctx,p,HAND_CONNECTIONS,{color:'#4de8ff',lineWidth:2});drawLandmarks(ctx,p,{color:'#ff79c6',radius:2})});
+  (r.multiHandLandmarks||[]).forEach((p,i)=>{
+    let l=r.multiHandedness[i].label[0];if($('swap').checked)l=l==='L'?'R':'L';h[l]=p;
+    drawConnectors(ctx,p,HAND_CONNECTIONS,{color:'#4de8ff',lineWidth:2});drawLandmarks(ctx,p,{color:'#ff79c6',radius:2});
+  });
   const l=h.L?gesture(h.L):'',rg=h.R?gesture(h.R):'',both=l==='Open palm'&&rg==='Open palm';
   stable('L',both?'':l);stable('R',both?'':rg);
   $('seen').textContent=`Gestures: left ${l||'none'}, right ${rg||'none'}${both?' (both open: hold)':''}`;
   const pinch=h.R?dist(h.R[4],h.R[8]):0;
-  if(both){}
-  else if(chosen&&h.L&&pinch>.05){
-    const v=Math.min(1,Math.max(.18,(pinch-.05)*6));chord(v);
-    audio.vol.volume.rampTo(+$('master').value+20*Math.log10(v),.1);
-    if(particles.length<60)particles.push({x:canvas.width/2,y:canvas.height/2,vx:Math.random()*6-3,vy:Math.random()*6-3,n:30});
-  }else if(chordKey&&!$('sus').checked)release_();
-  ctx.fillStyle='#a579ff';particles=particles.filter(p=>p.n-->0);particles.forEach(p=>{ctx.fillRect(p.x+=p.vx,p.y+=p.vy,4,4)});
+  if(!both){
+    if(chosen&&h.L&&pinch>.05){
+      const v=Math.min(1,Math.max(.18,(pinch-.05)*6));chord(v);
+      audio.expr.volume.rampTo(20*Math.log10(v),.1);
+      if(particles.length<60)particles.push({x:canvas.width/2,y:canvas.height/2,vx:Math.random()*6-3,vy:Math.random()*6-3,n:30});
+    }else if(chordKey&&!$('sus').checked)stopChord();
+  }
+  ctx.fillStyle='#a579ff';particles=particles.filter(p=>p.n-->0);particles.forEach(p=>ctx.fillRect(p.x+=p.vx,p.y+=p.vy,4,4));
 }
 async function loop(){
   if(!running)return;
   try{if(video.readyState>1)await hands.send({image:video})}catch(e){say('Hand tracking error: '+e.message)}
   if(running)frame=requestAnimationFrame(loop);
 }
+const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(running||watchId))keepAwake()});
 
-/* Peer-to-peer broadcasting via PeerJS's free public signalling server:
-   no backend to deploy, no accounts. The broadcaster becomes a peer named
-   after the room id; viewers open the invite link, become their own peer
-   and call the room id directly to receive audio/video. */
-const PEER_PREFIX='tms-';
-function openPeer(id){
-  if(!window.Peer)return Promise.reject(Error('Live broadcasting is not available right now.'));
-  return new Promise((ok,no)=>{
-    const p=id?new Peer(PEER_PREFIX+id):new Peer();
-    p.on('open',()=>ok(p));p.on('error',e=>no(e));
-  });
-}
-let invite='';
-const linkFor=id=>{const u=new URL(location.href);u.searchParams.set('room',id);return u.href};
-const copy=()=>navigator.clipboard.writeText(invite).then(()=>say('Link copied.'),()=>prompt('Copy this link',invite));
-$('copy').onclick=$('vcopy').onclick=copy;
 async function start(){
   if(running||starting)return;starting=true;
   try{
-    await Tone.start();initAudio();
-    const want={video:{width:{ideal:960},height:{ideal:540}},audio:{echoCancellation:true,noiseSuppression:true}};
+    await ready();
+    if(!navigator.mediaDevices)throw Error('Camera needs an HTTPS address');
+    const want={video:{facingMode:'user',width:{ideal:960},height:{ideal:540}},audio:{echoCancellation:true,noiseSuppression:true}};
     try{stream=await navigator.mediaDevices.getUserMedia(want)}
-    catch(e){stream=await navigator.mediaDevices.getUserMedia({video:want.video});say('No microphone: recording music only.')}
+    catch(e){stream=await navigator.mediaDevices.getUserMedia({video:want.video});say('No microphone: sending music only.')}
     video.srcObject=stream;await video.play();
-    if(!hands){hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});hands.setOptions({maxNumHands:2,modelComplexity:innerWidth<700?0:1,minDetectionConfidence:.6,minTrackingConfidence:.6});hands.onResults(onHands)}
+    if(!hands){
+      if(!window.Hands)throw Error('Hand tracking did not load. Check your connection.');
+      hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
+      hands.setOptions({maxNumHands:2,modelComplexity:innerWidth<700?0:1,minDetectionConfidence:.6,minTrackingConfidence:.6});
+      hands.onResults(onHands);
+    }
     const ac=Tone.context.rawContext;
     mixDest=ac.createMediaStreamDestination();audio.limiter.connect(mixDest);
     if(stream.getAudioTracks().length){micNode=ac.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));micNode.connect(mixDest)}
     const out=new MediaStream([stream.getVideoTracks()[0],mixDest.stream.getAudioTracks()[0]]);
-    running=true;$('go').disabled=true;$('end').hidden=false;loop();
+    running=true;$('go').disabled=true;$('end').hidden=false;
     stream.getVideoTracks()[0].onended=stop;
-    record(out);broadcast(out);
-  }catch(e){say('Could not start: '+e.message);stop()}
+    keepAwake();loop();record(out);broadcast(out);
+  }catch(e){stop();say('Could not start: '+e.message)}
   starting=false;
-}
-async function broadcast(out){
-  try{
-    const id=crypto.randomUUID(),p=await openPeer(id);
-    if(!running)return p.destroy();
-    room=p;
-    p.on('disconnected',()=>{$('live').hidden=true;if(running){say('Broadcast disconnected; reconnecting…');p.reconnect()}});
-    p.on('error',e=>{if(running)say('Broadcast error: '+(e.message||e.type))});
-    p.on('call',c=>c.answer(out));
-    invite=linkFor(id);$('copy').hidden=false;$('live').hidden=false;
-  }catch(e){say(e.message||'Could not go live.');room?.destroy()}
-}
-function record(out){
-  if(!window.MediaRecorder)return say('Recording is not supported in this browser.');
-  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
-  const parts=[],began=Date.now();
-  recorder=new MediaRecorder(out,mime?{mimeType:mime}:{});
-  recorder.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  recorder.onstop=async()=>{
-    $('rec').hidden=true;clearTimeout(recTimer);
-    const blob=new Blob(parts,{type:parts[0]?.type||mime});if(!blob.size)return;
-    const item={id:crypto.randomUUID(),title:'Performance '+new Date().toLocaleString(),created_at:new Date().toISOString(),duration:Math.min(60,Math.round((Date.now()-began)/1000)),file_size:blob.size,mime_type:blob.type,blob};
-    try{await db('put',item)}catch(e){memory.set(item.id,item)}
-    list();
-  };
-  recorder.start(1000);$('rec').hidden=false;
-  recTimer=setTimeout(()=>recorder.state!=='inactive'&&recorder.stop(),60000);
 }
 function stop(){
   running=false;cancelAnimationFrame(frame);
   if(recorder&&recorder.state!=='inactive')recorder.stop();
-  room?.destroy();room=null;micNode?.disconnect();micNode=null;
+  endBroadcast();
+  micNode?.disconnect();micNode=null;
   if(mixDest){audio.limiter.disconnect(mixDest);mixDest=null}
-  stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
-  release_();mix();ctx.clearRect(0,0,canvas.width,canvas.height);
-  $('go').disabled=false;$('end').hidden=$('copy').hidden=$('live').hidden=true;
+  stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+  wake?.release().catch(()=>{});wake=null;
+  chosen=false;state.L={};state.R={};particles=[];
+  panic();ctx.clearRect(0,0,canvas.width,canvas.height);
+  $('go').disabled=false;$('end').hidden=true;
 }
-$('end').onclick=stop;addEventListener('pagehide',stop);
+$('end').onclick=()=>{stop();say('Session ended.')};
 
-/* Recordings stay on this device only (IndexedDB, with an in-memory fallback). */
+/* ---------- Live broadcast (performer) ---------- */
+/* The link is the only key: anyone who has it can watch. */
+let myId=load('tms-id');
+if(!myId){myId='tms-'+[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');save('tms-id',myId)}
+const linkFor=id=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('watch',id);return u.href};
+const peerOptions=()=>CONFIG.ICE_SERVERS.length?{config:{iceServers:CONFIG.ICE_SERVERS}}:{};
+let host,hostRetry;const viewers=new Map(); /* peer id -> {conn,call} */
+
+function broadcast(out){
+  if(!window.Peer)return say('Live video did not load. Recording only.');
+  const p=host=new Peer(myId,peerOptions());
+  p.on('open',()=>{$('live').hidden=$('copy').hidden=false;say('You are live. Tap "Share live link".')});
+  p.on('connection',conn=>{
+    conn.on('open',()=>{
+      if(host!==p)return conn.close();
+      viewers.get(conn.peer)?.call.close();
+      viewers.set(conn.peer,{conn,call:p.call(conn.peer,out)});
+    });
+    conn.on('close',()=>{const v=viewers.get(conn.peer);if(v?.conn===conn){v.call.close();viewers.delete(conn.peer)}});
+  });
+  p.on('disconnected',()=>{if(host===p&&!p.destroyed)setTimeout(()=>{if(host===p&&p.disconnected&&!p.destroyed)p.reconnect()},2000)});
+  p.on('error',e=>{
+    if(host!==p)return;
+    if(e.type==='unavailable-id'){ /* server has not released the previous session yet */
+      say('Reconnecting your live link…');p.destroy();
+      hostRetry=setTimeout(()=>{if(running&&host===p)broadcast(out)},4000);
+    }else if(e.type!=='peer-unavailable')say('Live connection problem: '+e.type);
+  });
+}
+function endBroadcast(){
+  clearTimeout(hostRetry);$('live').hidden=$('copy').hidden=true;
+  const p=host;host=null;if(!p)return;
+  viewers.forEach(v=>{try{v.conn.send('end')}catch(e){}});viewers.clear();
+  setTimeout(()=>p.destroy(),300);
+}
+$('copy').onclick=async()=>{
+  const url=linkFor(myId);
+  try{
+    if(navigator.share)await navigator.share({title:'Watch me live',url});
+    else{await navigator.clipboard.writeText(url);say('Link copied.')}
+  }catch(e){if(e.name!=='AbortError')prompt('Copy this link',url)}
+};
+
+/* ---------- Viewer: never uses camera or microphone ---------- */
+let watchId='',viewer,retryTimer;
+const remote=$('remote'),vsay=t=>$('vstatus').textContent=t;
+
+function playRemote(){
+  remote.play().then(()=>$('hear').hidden=true).catch(()=>{
+    remote.muted=true;remote.play().catch(()=>{});$('hear').hidden=false;
+  });
+}
+function dropViewer(){clearTimeout(retryTimer);const p=viewer;viewer=null;p?.destroy();remote.srcObject=null;$('hear').hidden=true}
+function retry(msg){
+  const id=watchId;dropViewer();if(!id)return;
+  vsay(msg);retryTimer=setTimeout(connectViewer,3000);
+}
+function connectViewer(){
+  if(!watchId)return;
+  if(!window.Peer)return vsay('Live video did not load. Check your connection.');
+  const p=viewer=new Peer(peerOptions()),mine=()=>viewer===p;
+  p.on('open',()=>{
+    if(!mine())return;
+    const conn=p.connect(watchId,{reliable:true});
+    conn.on('data',d=>{if(d==='end'&&mine())retry('The performance has ended. Waiting for the next one…')});
+    conn.on('close',()=>{if(mine())retry('Connection lost. Reconnecting…')});
+  });
+  p.on('call',call=>{
+    if(!mine()||call.peer!==watchId)return call.close();
+    call.answer();
+    call.on('stream',s=>{if(!mine())return;if(remote.srcObject!==s){remote.srcObject=s;playRemote()}vsay('Live')});
+    call.on('close',()=>{if(mine())retry('Connection lost. Reconnecting…')});
+    call.peerConnection.addEventListener('connectionstatechange',()=>{if(mine()&&call.peerConnection.connectionState==='failed')retry('Could not reach the performer. Retrying…')});
+  });
+  p.on('disconnected',()=>{if(mine()&&!remote.srcObject)retry('Reconnecting…')});
+  p.on('error',e=>{if(mine())retry(e.type==='peer-unavailable'?'Waiting for the performer to go live…':'Connection problem. Retrying…')});
+}
+function watch(id){
+  if(running||starting)return say('End your session before watching.');
+  panic();watchId=id;save('tms-last',id);
+  $('studio').hidden=true;$('viewer').hidden=false;vsay('Connecting…');
+  keepAwake();connectViewer();
+}
+function leave(){
+  watchId='';dropViewer();wake?.release().catch(()=>{});wake=null;
+  $('viewer').hidden=true;$('studio').hidden=false;
+  history.replaceState(null,'',location.pathname);
+}
+const parseId=text=>(text||'').match(/tms-[0-9a-f]+/i)?.[0].toLowerCase();
+function askAndWatch(){
+  const last=load('tms-last');
+  const text=prompt("Paste the performer's live link",last?linkFor(last):'');
+  if(text===null)return;
+  const id=parseId(text);id?watch(id):say('That is not a valid live link.');
+}
+$('leave').onclick=leave;
+$('hear').onclick=()=>{remote.muted=false;playRemote()};
+$('full').onclick=()=>remote.requestFullscreen?remote.requestFullscreen():remote.webkitEnterFullscreen?.();
+
+/* Tap = go live, long-press = watch */
+let press,longPressed=false;
+const go=$('go'),cancel=()=>clearTimeout(press);
+go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;press=setTimeout(()=>{longPressed=true;askAndWatch()},1000)};
+go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
+go.onclick=e=>{cancel();if(longPressed&&e.detail){longPressed=false;return}start()};
+go.oncontextmenu=e=>e.preventDefault();
+addEventListener('pagehide',()=>{stop();dropViewer()});
+addEventListener('pageshow',e=>{if(e.persisted&&watchId)connectViewer()});
+
+/* ---------- Recordings ---------- */
+const sb=CONFIG.SUPABASE_URL.startsWith('https')&&window.supabase?supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY):null;
+async function user(){
+  let {data}=await sb.auth.getSession();
+  if(!data.session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data=r.data}
+  $('uid').textContent='Your user ID: '+data.session.user.id;
+  return data.session;
+}
+function record(out){
+  if(!window.MediaRecorder)return say('Recording is not supported in this browser.');
+  try{
+    const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+    const parts=[],began=Date.now(),rec=new MediaRecorder(out,mime?{mimeType:mime}:{});
+    rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    rec.onstop=async()=>{
+      if(recorder===rec){$('rec').hidden=true;clearTimeout(recTimer)}
+      const blob=new Blob(parts,{type:parts[0]?.type||mime});if(!blob.size)return;
+      const item={id:crypto.randomUUID(),title:'Performance '+new Date().toLocaleString(),created_at:new Date().toISOString(),duration:Math.min(60,Math.round((Date.now()-began)/1000)),file_size:blob.size,mime_type:blob.type,blob};
+      try{await db('put',item)}catch(e){memory.set(item.id,item)}
+      await list();
+      if(sb){await upload(item);await list()}
+    };
+    rec.start(1000);recorder=rec;$('rec').hidden=false;
+    recTimer=setTimeout(()=>rec.state!=='inactive'&&rec.stop(),60000);
+  }catch(e){say('Recording failed: '+e.message)}
+}
 const memory=new Map();
 const idb=new Promise((ok,no)=>{const q=indexedDB.open('tms',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 idb.catch(()=>{});
 async function db(op,arg){const d=await idb;return new Promise((ok,no)=>{const t=d.transaction('r','readwrite'),q=t.objectStore('r')[op](arg);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
-function card(x){
+const busy=new Set();
+async function upload(item){
+  if(!sb||busy.has(item.id))return;busy.add(item.id);
+  try{
+    const s=await user(),{blob,error,...row}=item,path=`${s.user.id}/${item.id}.${item.mime_type.includes('mp4')?'mp4':'webm'}`;
+    let r=await sb.storage.from('touchless-recordings').upload(path,blob,{contentType:item.mime_type.split(';')[0],upsert:true});if(r.error)throw r.error;
+    r=await sb.from('recordings').upsert({...row,user_id:s.user.id,storage_path:path});if(r.error)throw r.error;
+    memory.delete(item.id);await db('delete',item.id).catch(()=>{});
+  }catch(e){item.error=e.message;memory.set(item.id,item)}
+  busy.delete(item.id);
+}
+function card(x,local){
   const d=document.createElement('div');d.className='card';
-  d.textContent=`${x.title} · ${new Date(x.created_at).toLocaleString()} · ${x.duration}s · ${(x.file_size/1048576).toFixed(1)} MB · Saved on this device `;
+  const where=local?(sb?'Not uploaded'+(x.error?': '+x.error:''):'Saved on this device'):'Uploaded';
+  d.textContent=`${x.title} · ${x.duration}s · ${(x.file_size/1048576).toFixed(1)} MB · ${where} `;
   const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f().catch(e=>say(e.message));d.append(b)};
-  let localUrl;
-  const url=()=>localUrl||=URL.createObjectURL(x.blob);
   const name=x.id+(x.mime_type.includes('mp4')?'.mp4':'.webm');
-  btn('Play',async()=>{let v=d.querySelector('video');if(!v){v=document.createElement('video');v.controls=true;d.append(v)}v.src=url();await v.play()});
-  btn('Download',async()=>{const a=document.createElement('a');a.href=url();a.download=name;a.click()});
+  let localUrl;
+  const url=async download=>{
+    if(local)return localUrl||=URL.createObjectURL(x.blob);
+    const r=await sb.storage.from('touchless-recordings').createSignedUrl(x.storage_path,3600,download?{download}:{});
+    if(r.error)throw r.error;return r.data.signedUrl;
+  };
+  btn('Play',async()=>{let v=d.querySelector('video');if(!v){v=document.createElement('video');v.controls=true;v.playsInline=true;d.append(v)}v.src=await url();await v.play()});
+  btn('Download',async()=>{const a=document.createElement('a');a.href=await url(name);a.download=name;a.click()});
+  if(local&&sb)btn('Retry upload',async()=>{await upload(x);await list()});
   btn('Delete',async()=>{
     if(!confirm('Delete this recording?'))return;
-    memory.delete(x.id);await db('delete',x.id);
+    if(local){memory.delete(x.id);await db('delete',x.id)}
+    else{
+      let r=await sb.storage.from('touchless-recordings').remove([x.storage_path]);if(r.error)throw r.error;
+      r=await sb.from('recordings').delete().eq('id',x.id);if(r.error)throw r.error;
+    }
     await list();
   });
   return d;
 }
+async function localItems(){
+  const m=new Map((await db('getAll').catch(()=>[])).map(x=>[x.id,x]));
+  memory.forEach((v,k)=>m.set(k,v));return m;
+}
 let listing=0;
 async function list(){
-  const turn=++listing,cards=[];
-  const local=new Map((await db('getAll').catch(()=>[])).map(x=>[x.id,x]));memory.forEach((v,k)=>local.set(k,v));
-  local.forEach(x=>cards.push(card(x)));
+  const turn=++listing,local=await localItems(),cards=[...local.values()].map(x=>card(x,true));
+  if(sb)try{
+    await user();
+    const r=await sb.from('recordings').select('*').order('created_at',{ascending:false});if(r.error)throw r.error;
+    r.data.forEach(x=>local.has(x.id)||cards.push(card(x)));
+  }catch(e){cards.push('Cloud unavailable: '+e.message)}
   if(turn===listing)$('list').replaceChildren(...(cards.length?cards:['No recordings yet.']));
 }
-$('refresh').onclick=list;list();
+async function retryAll(){for(const x of (await localItems()).values())await upload(x);await list()}
+$('refresh').onclick=retryAll;addEventListener('online',retryAll);list();
 
-/* Viewer: never touches the camera, microphone or recorder */
-let watching,remoteEl;
-async function watch(){
-  if(running||starting)return say('End your session before watching.');
-  release_();$('studio').hidden=true;$('viewer').hidden=false;$('vstatus').textContent='Connecting…';
-  try{
-    const id=new URLSearchParams(location.search).get('room');
-    if(!id)throw Error('Open an invitation link to watch a performance.');
-    const status=t=>$('vstatus').textContent=t;
-    const p=await openPeer();
-    if($('viewer').hidden)return p.destroy();
-    watching=p;invite=linkFor(id);
-    const c=p.call(PEER_PREFIX+id,new MediaStream());
-    c.on('stream',remote=>{
-      remoteEl=document.createElement('video');remoteEl.autoplay=true;remoteEl.playsInline=true;remoteEl.muted=true;
-      remoteEl.srcObject=remote;$('remote').append(remoteEl);status('Live');
-    });
-    c.on('close',()=>status('The performance has ended.'));
-    c.on('error',e=>status('Connection error: '+(e.message||e.type)));
-    p.on('disconnected',()=>status('Disconnected. Leave and long-press to rejoin.'));
-    p.on('error',e=>status(e.type==='peer-unavailable'?'No performance is live right now.':'Connection error: '+(e.message||e.type)));
-    status('Waiting for the performer…');
-  }catch(e){$('vstatus').textContent=e.message}
-}
-$('hear').onclick=()=>{if(remoteEl)remoteEl.muted=false};
-$('full').onclick=()=>$('remote').requestFullscreen?.();
-$('leave').onclick=()=>{watching?.destroy();watching=null;remoteEl=null;$('remote').replaceChildren();$('viewer').hidden=true;$('studio').hidden=false};
-
-let press,longPressed=false;
-const go=$('go'),cancel=()=>clearTimeout(press);
-go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;press=setTimeout(()=>{longPressed=true;watch()},3000)};
-go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
-go.onclick=e=>{cancel();if(longPressed&&e.detail){longPressed=false;return}start()};
-go.oncontextmenu=e=>e.preventDefault();
-
+/* ---------- Extras ---------- */
 $('theme').onclick=()=>document.body.classList.toggle('light');
 $('midi').onclick=async()=>{
-  try{const a=await navigator.requestMIDIAccess(),o=[...a.outputs.values()][0];if(!o)return say('No MIDI output found.');release_();midiOut=o;$('midi').textContent='MIDI: '+o.name}
+  try{const a=await navigator.requestMIDIAccess(),o=[...a.outputs.values()][0];if(!o)return say('No MIDI output found.');panic();midiOut=o;$('midi').textContent='MIDI: '+o.name}
   catch(e){say('MIDI unavailable or denied.')}
 };
+
+/* Opening a shared link goes straight to watching */
+const shared=parseId(new URLSearchParams(location.search).get('watch'));
+if(shared)watch(shared);
 </script>
 </body>
 </html>
