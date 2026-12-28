@@ -36,7 +36,7 @@ button{cursor:pointer}button:hover{border-color:var(--a)}
 <body>
 <div id="flags"><div id="live" hidden></div><div id="rec" hidden></div></div>
 <main>
-<header class="center"><h1>Touchless Music Studio</h1><div>Create Music. Move Freely.</div></header>
+<header class="center"><h1>Touchless Music Studio</h1><div></div></header>
 
 <div id="studio">
 <button id="go">START</button>
@@ -360,7 +360,7 @@ let host,hostRetry;const viewers=new Map();
 function broadcast(out){
   if(!window.Peer)return say('Live video did not load. Recording only.');
   const p=host=new Peer(CONFIG.CHANNEL,peerOptions());
-  p.on('open',()=>{$('live').hidden=false;say('You are live.')});
+  p.on('open',()=>{$('live').hidden=false;say('')});
   p.on('connection',conn=>{
     conn.on('open',()=>{
       if(host!==p)return conn.close();
