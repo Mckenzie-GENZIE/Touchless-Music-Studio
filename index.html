@@ -2,8 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Touchless Music Studio</title>
+<meta name="claude:search" content="A touchless, camera-based music studio. Hand gestures over a webcam play chords, switch instruments and trigger effects with no mouse or keyboard. Works on phone or laptop: start a session to broadcast your camera and music live over WebRTC (peer-to-peer, no backend), share the invite link, and anyone who opens it on any device — phone, laptop, tablet — can watch and listen live. Also includes an on-screen piano, a mixer with reverb/delay/chorus/distortion, and local-only recordings saved to the device's browser storage.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
@@ -20,7 +25,7 @@ select,button,input[type=number]{background:var(--f);color:var(--t);border:1px s
 #go{display:block;margin:12px auto 4px;padding:16px 40px;font-weight:700;border-color:var(--c);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .center{text-align:center}.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
 .stage video,.stage canvas{position:absolute;width:100%;height:100%;object-fit:cover}.mirror{transform:scaleX(-1)}
-#flags{position:fixed;top:8px;right:10px;text-align:right;font-weight:700;color:var(--c);z-index:5}
+#flags{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;text-align:right;font-weight:700;color:var(--c);z-index:5}
 #chord{font-size:2rem;color:var(--a);text-align:center}
 #keys{display:flex;overflow-x:auto;margin-top:12px}#keys button{flex:1;min-width:30px;height:90px;border-radius:0 0 7px 7px;background:#eee;color:#111;touch-action:none}
 #keys button.black{background:#222;color:#fff;height:60px}#keys button.scale{border-bottom:5px solid var(--b)}#keys button.on{background:var(--a)}
@@ -33,7 +38,7 @@ select,button,input[type=number]{background:var(--f);color:var(--t);border:1px s
 <header class="center"><h1>Touchless Music Studio</h1><div>Create Music. Move Freely.</div></header>
 
 <div id="studio">
-<button id="go">START</button>
+<button id="go">START </button>
 <div class="center"></div>
 <p class="center"><button id="end" hidden>End session</button> <button id="copy" hidden></button> <button id="theme">Theme</button> <button id="midi">Enable MIDI</button></p>
 <p class="center" id="status" role="status">Use headphones to avoid feedback.</p>
@@ -75,14 +80,14 @@ select,button,input[type=number]{background:var(--f);color:var(--t);border:1px s
 
 <section><h2>Gesture configuration</h2><div id="gest"></div></section>
 
-<section><h2>My Recordings</h2><button id="refresh">Refresh</button><div id="list">No recordings yet.</div></section>
+<section><h2>My Recordings</h2><button id="refresh">Refresh</button><div id="list"></div></section>
 </div>
 <div id="keys"></div>
 </div>
 
 <section id="viewer" hidden>
 <h2>Live performance</h2><p id="vstatus">Connecting…</p><div class="stage" id="remote"></div>
-<p><button id="hear">Tap to hear</button> <button id="full">Fullscreen</button> <button id="vcopy">Copy invitation link</button> <button id="leave">Leave</button></p>
+<p><button id="hear">Tap to hear</button> <button id="full">Fullscreen</button> <button id="vcopy"></button> <button id="leave">Leave</button></p>
 </section>
 </main>
 
