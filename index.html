@@ -34,14 +34,14 @@ button{cursor:pointer}button:hover{border-color:var(--a)}
 </style>
 </head>
 <body>
-<div id="flags"><div id="live" hidden></div><div id="rec" hidden></div></div>
+<div id="flags"><div id="live" hidden>● LIVE</div><div id="rec" hidden>Recording...</div></div>
 <main>
 <header class="center"><h1>Touchless Music Studio</h1><div>Create Music. Move Freely.</div></header>
 
 <div id="studio">
 <button id="go">START</button>
-<div class="center"></div>
-<p class="center"><button id="end" hidden>End session</button> <button id="copy" hidden></button> <button id="theme">Theme</button> <button id="midi">Enable MIDI</button></p>
+<div class="center">Tap to go live. Hold 3 seconds to watch.</div>
+<p class="center"><button id="end" hidden>End session</button> <button id="theme">Theme</button> <button id="midi">Enable MIDI</button></p>
 <p class="center" id="status" role="status">Use headphones to avoid feedback.</p>
 <div class="stage"><video id="video" class="mirror" autoplay playsinline muted></video><canvas id="overlay" class="mirror"></canvas></div>
 <div id="chord">—</div><div class="center" id="seen">Gestures: none</div>
@@ -95,21 +95,17 @@ button{cursor:pointer}button:hover{border-color:var(--a)}
 
 <script>
 /* SETUP
-Live video works with no setup. Host this file on any HTTPS site (GitHub Pages, Netlify, Render static).
-PeerJS's free public server introduces the two phones; video and sound travel over WebRTC.
-
-ICE_SERVERS (optional): add your own TURN server if viewers on mobile data cannot connect, e.g.
-  [{urls:'stun:stun.l.google.com:19302'},{urls:'turn:HOST:3478',username:'USER',credential:'PASS'}]
-
-Cloud recordings (optional): fill in the Supabase PUBLIC values (never the service-role key),
-enable Anonymous sign-ins, then run:
+Host this file on an HTTPS site (GitHub Pages, Netlify, Render static). Everyone opens that same address.
+CHANNEL is the live room. Change it to your own unique letters, numbers and dashes.
+ICE_SERVERS (optional): add a TURN server if phones on mobile data cannot connect.
+Supabase (optional): fill in PUBLIC values only, enable Anonymous sign-ins, then run:
 create table recordings(id uuid primary key,user_id uuid not null default auth.uid() references auth.users,title text,storage_path text,duration int,file_size bigint,mime_type text,created_at timestamptz default now());
 alter table recordings enable row level security;
 create policy own_rows on recordings for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 insert into storage.buckets(id,name,public) values('touchless-recordings','touchless-recordings',false);
 create policy own_files on storage.objects for all to authenticated using(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text);
 */
-const CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:'',ICE_SERVERS:[]};
+const CONFIG={CHANNEL:'tms-studio-k7q2m9x4',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',ICE_SERVERS:[]};
 
 const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
 const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -141,7 +137,7 @@ function makeSynth(i,dest){
     const fallback=new Tone.PolySynth(Tone.Synth).connect(dest);
     let ready=false,gone=false;
     const piano=new Tone.Sampler({urls:{C2:'C2.mp3',C3:'C3.mp3',C4:'C4.mp3','D#4':'Ds4.mp3','F#4':'Fs4.mp3',A4:'A4.mp3',C5:'C5.mp3'},baseUrl:'https://tonejs.github.io/audio/salamander/',
-      onload:()=>{if(gone)return;fallback.releaseAll();ready=true;say('Grand Piano loaded.')},
+      onload:()=>{if(gone)return;fallback.releaseAll();ready=true},
       onerror:()=>say('Grand Piano unavailable: using synth fallback.')}).connect(dest);
     const cur=()=>ready?piano:fallback;
     return{
@@ -161,7 +157,7 @@ function initAudio(){
   if(audio)return;
   const limiter=new Tone.Limiter(-2).toDestination();
   const vol=new Tone.Volume(-8).connect(limiter);
-  const expr=new Tone.Volume(0).connect(vol); /* pinch loudness, separate from Master */
+  const expr=new Tone.Volume(0).connect(vol); /* pinch loudness */
   const pan=new Tone.Panner().connect(expr), eq=new Tone.EQ3().connect(pan);
   FX.Reverb=new Tone.Reverb(2.5);FX.Delay=new Tone.FeedbackDelay('8n',.3);FX.Chorus=new Tone.Chorus(3,2.5,.6).start();
   FX.Distortion=new Tone.Distortion(.5);FX.Modulation=new Tone.Vibrato(5,.2);
@@ -297,7 +293,7 @@ function stable(h,g){ /* act once a gesture holds for 5 frames */
 
 /* ---------- Camera session ---------- */
 const video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
-let hands,stream,recorder,recTimer,mixDest,micNode,wake,frame,running=false,starting=false;
+let hands,stream,recorder,recTimer,mixDest,micNode,wake,frame,watching=false,running=false,starting=false;
 
 function onHands(r){
   if(!running)return;
@@ -327,10 +323,10 @@ async function loop(){
   if(running)frame=requestAnimationFrame(loop);
 }
 const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(running||watchId))keepAwake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(running||watching))keepAwake()});
 
 async function start(){
-  if(running||starting)return;starting=true;
+  if(running||starting||watching)return;starting=true;
   try{
     await ready();
     if(!navigator.mediaDevices)throw Error('Camera needs an HTTPS address');
@@ -368,18 +364,14 @@ function stop(){
 }
 $('end').onclick=()=>{stop();say('Session ended.')};
 
-/* ---------- Live broadcast (performer) ---------- */
-/* The link is the only key: anyone who has it can watch. */
-let myId=load('tms-id');
-if(!myId){myId='tms-'+[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');save('tms-id',myId)}
-const linkFor=id=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('watch',id);return u.href};
+/* ---------- Live broadcast ---------- */
 const peerOptions=()=>CONFIG.ICE_SERVERS.length?{config:{iceServers:CONFIG.ICE_SERVERS}}:{};
-let host,hostRetry;const viewers=new Map(); /* peer id -> {conn,call} */
+let host,hostRetry;const viewers=new Map();
 
 function broadcast(out){
   if(!window.Peer)return say('Live video did not load. Recording only.');
-  const p=host=new Peer(myId,peerOptions());
-  p.on('open',()=>{$('live').hidden=$('copy').hidden=false;say('You are live. Tap "Share live link".')});
+  const p=host=new Peer(CONFIG.CHANNEL,peerOptions());
+  p.on('open',()=>{$('live').hidden=false;say('You are live.')});
   p.on('connection',conn=>{
     conn.on('open',()=>{
       if(host!==p)return conn.close();
@@ -391,91 +383,82 @@ function broadcast(out){
   p.on('disconnected',()=>{if(host===p&&!p.destroyed)setTimeout(()=>{if(host===p&&p.disconnected&&!p.destroyed)p.reconnect()},2000)});
   p.on('error',e=>{
     if(host!==p)return;
-    if(e.type==='unavailable-id'){ /* server has not released the previous session yet */
-      say('Reconnecting your live link…');p.destroy();
+    if(e.type==='unavailable-id'){
+      $('live').hidden=true;say('Not live yet: the channel is busy. Retrying…');p.destroy();
       hostRetry=setTimeout(()=>{if(running&&host===p)broadcast(out)},4000);
     }else if(e.type!=='peer-unavailable')say('Live connection problem: '+e.type);
   });
 }
 function endBroadcast(){
-  clearTimeout(hostRetry);$('live').hidden=$('copy').hidden=true;
+  clearTimeout(hostRetry);$('live').hidden=true;
   const p=host;host=null;if(!p)return;
   viewers.forEach(v=>{try{v.conn.send('end')}catch(e){}});viewers.clear();
   setTimeout(()=>p.destroy(),300);
 }
-$('copy').onclick=async()=>{
-  const url=linkFor(myId);
-  try{
-    if(navigator.share)await navigator.share({title:'Watch me live',url});
-    else{await navigator.clipboard.writeText(url);say('Link copied.')}
-  }catch(e){if(e.name!=='AbortError')prompt('Copy this link',url)}
-};
 
 /* ---------- Viewer: never uses camera or microphone ---------- */
-let watchId='',viewer,retryTimer;
+let viewer,retryTimer;
 const remote=$('remote'),vsay=t=>$('vstatus').textContent=t;
 
 function playRemote(){
-  remote.play().then(()=>$('hear').hidden=true).catch(()=>{
+  remote.play().then(()=>$('hear').hidden=!remote.muted).catch(()=>{
     remote.muted=true;remote.play().catch(()=>{});$('hear').hidden=false;
   });
 }
 function dropViewer(){clearTimeout(retryTimer);const p=viewer;viewer=null;p?.destroy();remote.srcObject=null;$('hear').hidden=true}
 function retry(msg){
-  const id=watchId;dropViewer();if(!id)return;
+  dropViewer();if(!watching)return;
   vsay(msg);retryTimer=setTimeout(connectViewer,3000);
 }
 function connectViewer(){
-  if(!watchId)return;
+  if(!watching)return;
   if(!window.Peer)return vsay('Live video did not load. Check your connection.');
   const p=viewer=new Peer(peerOptions()),mine=()=>viewer===p;
   p.on('open',()=>{
     if(!mine())return;
-    const conn=p.connect(watchId,{reliable:true});
-    conn.on('data',d=>{if(d==='end'&&mine())retry('The performance has ended. Waiting for the next one…')});
+    const conn=p.connect(CONFIG.CHANNEL,{reliable:true});
+    conn.on('data',d=>{if(d==='end'&&mine())retry('The live has ended. Waiting for the next one…')});
     conn.on('close',()=>{if(mine())retry('Connection lost. Reconnecting…')});
   });
   p.on('call',call=>{
-    if(!mine()||call.peer!==watchId)return call.close();
+    if(!mine()||call.peer!==CONFIG.CHANNEL)return call.close();
     call.answer();
     call.on('stream',s=>{if(!mine())return;if(remote.srcObject!==s){remote.srcObject=s;playRemote()}vsay('Live')});
     call.on('close',()=>{if(mine())retry('Connection lost. Reconnecting…')});
-    call.peerConnection.addEventListener('connectionstatechange',()=>{if(mine()&&call.peerConnection.connectionState==='failed')retry('Could not reach the performer. Retrying…')});
+    call.peerConnection.addEventListener('connectionstatechange',()=>{if(mine()&&call.peerConnection.connectionState==='failed')retry('Could not connect. Retrying…')});
   });
   p.on('disconnected',()=>{if(mine()&&!remote.srcObject)retry('Reconnecting…')});
-  p.on('error',e=>{if(mine())retry(e.type==='peer-unavailable'?'Waiting for the performer to go live…':'Connection problem. Retrying…')});
+  p.on('error',e=>{if(mine())retry(e.type==='peer-unavailable'?'Waiting for the live to start…':'Connection problem. Retrying…')});
 }
-function watch(id){
-  if(running||starting)return say('End your session before watching.');
-  panic();watchId=id;save('tms-last',id);
+function watch(){
+  if(running||starting)return;
+  panic();watching=true;remote.muted=false;
   $('studio').hidden=true;$('viewer').hidden=false;vsay('Connecting…');
   keepAwake();connectViewer();
 }
-function leave(){
-  watchId='';dropViewer();wake?.release().catch(()=>{});wake=null;
-  $('viewer').hidden=true;$('studio').hidden=false;
-  history.replaceState(null,'',location.pathname);
-}
-const parseId=text=>(text||'').match(/tms-[0-9a-f]+/i)?.[0].toLowerCase();
-function askAndWatch(){
-  const last=load('tms-last');
-  const text=prompt("Paste the performer's live link",last?linkFor(last):'');
-  if(text===null)return;
-  const id=parseId(text);id?watch(id):say('That is not a valid live link.');
-}
-$('leave').onclick=leave;
+$('leave').onclick=()=>{
+  watching=false;dropViewer();wake?.release().catch(()=>{});wake=null;
+  $('viewer').hidden=true;$('studio').hidden=false;say('Tap to go live. Hold 3 seconds to watch.');
+};
 $('hear').onclick=()=>{remote.muted=false;playRemote()};
 $('full').onclick=()=>remote.requestFullscreen?remote.requestFullscreen():remote.webkitEnterFullscreen?.();
 
-/* Tap = go live, long-press = watch */
-let press,longPressed=false;
+/* Tap = go live, hold 3 seconds = watch */
+let press,downAt=0,longPressed=false;
 const go=$('go'),cancel=()=>clearTimeout(press);
-go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;press=setTimeout(()=>{longPressed=true;askAndWatch()},1000)};
+go.onpointerdown=e=>{
+  if(e.button)return;cancel();longPressed=false;downAt=Date.now();say('Keep holding to watch…');
+  press=setTimeout(()=>{longPressed=true;watch()},3000);
+};
 go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
-go.onclick=e=>{cancel();if(longPressed&&e.detail){longPressed=false;return}start()};
+go.onclick=e=>{
+  cancel();
+  if(e.detail&&(longPressed||Date.now()-downAt>600)){longPressed=false;say('Tap to go live. Hold 3 seconds to watch.');return}
+  start();
+};
 go.oncontextmenu=e=>e.preventDefault();
 addEventListener('pagehide',()=>{stop();dropViewer()});
-addEventListener('pageshow',e=>{if(e.persisted&&watchId)connectViewer()});
+addEventListener('pageshow',e=>{if(e.persisted&&watching)connectViewer()});
 
 /* ---------- Recordings ---------- */
 const sb=CONFIG.SUPABASE_URL.startsWith('https')&&window.supabase?supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY):null;
@@ -567,10 +550,6 @@ $('midi').onclick=async()=>{
   try{const a=await navigator.requestMIDIAccess(),o=[...a.outputs.values()][0];if(!o)return say('No MIDI output found.');panic();midiOut=o;$('midi').textContent='MIDI: '+o.name}
   catch(e){say('MIDI unavailable or denied.')}
 };
-
-/* Opening a shared link goes straight to watching */
-const shared=parseId(new URLSearchParams(location.search).get('watch'));
-if(shared)watch(shared);
 </script>
 </body>
 </html>
