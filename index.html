@@ -34,13 +34,13 @@ button{cursor:pointer}button:hover{border-color:var(--a)}
 </style>
 </head>
 <body>
-<div id="flags"><div id="live" hidden>● LIVE</div><div id="rec" hidden>Recording...</div></div>
+<div id="flags"><div id="live" hidden></div><div id="rec" hidden></div></div>
 <main>
 <header class="center"><h1>Touchless Music Studio</h1><div>Create Music. Move Freely.</div></header>
 
 <div id="studio">
 <button id="go">START</button>
-<div class="center">Tap to go live. Hold 3 seconds to watch.</div>
+<div class="center"></div>
 <p class="center"><button id="end" hidden>End session</button> <button id="theme">Theme</button> <button id="midi">Enable MIDI</button></p>
 <p class="center" id="status" role="status">Use headphones to avoid feedback.</p>
 <div class="stage"><video id="video" class="mirror" autoplay playsinline muted></video><canvas id="overlay" class="mirror"></canvas></div>
@@ -81,7 +81,7 @@ button{cursor:pointer}button:hover{border-color:var(--a)}
 
 <section><h2>Gesture configuration</h2><div id="gest"></div></section>
 
-<section><h2>My Recordings</h2><p>Each recording is up to 60 seconds.</p><button id="refresh">Refresh / retry uploads</button><p id="uid"></p><div id="list">No recordings yet.</div></section>
+<section><h2></h2><p></p><button id="refresh"></button><p id="uid"></p><div id="list"></div></section>
 </div>
 <div id="keys"></div>
 </div>
