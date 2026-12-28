@@ -2,405 +2,390 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Touchless Music Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:radial-gradient(circle at top,#6436c955,transparent 60%),#060817;color:#eef3ff;font:15px 'Segoe UI',system-ui,sans-serif;min-height:100vh}
-main{max-width:720px;margin:auto;padding:14px;text-align:center}
-h1{color:#4de8ff;margin:12px 0 0}
-h3{color:#a579ff;margin:14px 0 6px}
-button,select,input,a.btn{background:#171d38d9;color:#eef3ff;border:1px solid #ffffff38;border-radius:12px;padding:11px;margin:3px;font:inherit;text-decoration:none;touch-action:manipulation}
-button.on{background:#08788a}
-#name{display:block;margin:24px auto 8px;text-align:center;width:240px}
-#go{display:block;margin:8px auto;padding:20px 44px;font-size:1.2rem;font-weight:700;border:2px solid #ff79c6;border-radius:40px;background:linear-gradient(#ff79c6,#ff79c6) left/0 100% no-repeat,#171d38;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#go.hold{background-size:100% 100%;transition:background-size 3s linear}
-#status{position:fixed;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);background:#000d;padding:6px 14px;border-radius:20px;z-index:30;pointer-events:none;width:max-content;max-width:92%}
-#status:empty{display:none}
-.screen{position:relative;background:#000;border-radius:16px;overflow:hidden;height:70vh;height:70dvh;margin-top:12px}
-.screen video,.screen canvas{position:absolute;width:100%;height:100%;object-fit:cover}
-#theirs{object-fit:contain}
-.mirror{transform:scaleX(-1)}
-.screen.full{position:fixed;inset:0;height:100vh;height:100dvh;margin:0;border-radius:0;z-index:20}
-.top,.bar{position:absolute;left:0;right:0;text-shadow:0 1px 4px #000}
-.top{top:0;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px}
-.bar{bottom:0;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
-#chord{font-size:3rem;font-weight:700;color:#4de8ff}
-#set{position:absolute;left:10px;right:10px;top:15%;max-height:55%;overflow:auto;background:#0b1024f2;border-radius:16px;padding:12px}
-#set label{display:flex;justify-content:space-between;align-items:center}
-#saved video,#saved img{width:100%;border-radius:10px}
-[hidden]{display:none!important}
+:root{--bg:#060817;--panel:#10152bcc;--a:#4de8ff;--b:#a579ff;--c:#ff79c6;--t:#eef3ff;--line:#ffffff1c;--f:#151b36}
+body.light{--bg:#f2f5ff;--panel:#fff;--a:#08788a;--b:#6436c9;--c:#b31f6d;--t:#111827;--line:#0002;--f:#eef1fb}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#6436c933,transparent 60%),var(--bg);color:var(--t);font:14px 'Segoe UI',sans-serif;min-height:100vh}
+main{max-width:1200px;margin:auto;padding:14px}h1{margin:0;color:var(--a)}h2{font-size:13px;text-transform:uppercase;color:var(--b);margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin-top:12px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
+select,button,input[type=number]{background:var(--f);color:var(--t);border:1px solid var(--line);border-radius:10px;padding:8px;transition:.2s}button{cursor:pointer}button:hover{border-color:var(--a)}
+#go{display:block;margin:12px auto 4px;padding:16px 40px;font-weight:700;border-color:var(--c);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.center{text-align:center}.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
+.stage video,.stage canvas{position:absolute;width:100%;height:100%;object-fit:cover}.mirror{transform:scaleX(-1)}
+#flags{position:fixed;top:8px;right:10px;text-align:right;font-weight:700;color:var(--c);z-index:5}
+#chord{font-size:2rem;color:var(--a);text-align:center}
+#keys{display:flex;overflow-x:auto;margin-top:12px}#keys button{flex:1;min-width:30px;height:90px;border-radius:0 0 7px 7px;background:#eee;color:#111;touch-action:none}
+#keys button.black{background:#222;color:#fff;height:60px}#keys button.scale{border-bottom:5px solid var(--b)}#keys button.on{background:var(--a)}
+[hidden]{display:none!important}.card{border-top:1px solid var(--line);padding:8px 0}.card video{width:100%}
 </style>
 </head>
 <body>
-<div id="status"></div>
+<div id="flags"><div id="live" hidden></div><div id="rec" hidden></div></div>
 <main>
-<h1>Touchless Music Studio</h1>
-<div>Create Music. Move Freely.</div>
+<header class="center"><h1>Touchless Music Studio</h1><div>Create Music. Move Freely.</div></header>
 
-<div id="home">
-  <input id="name" placeholder="Enter your name" maxlength="20">
-  <button id="go">START &amp; REC</button>
-  <p>Hold for 3 seconds to watch live</p>
-  <button id="invite">Copy invitation link</button>
+<div id="studio">
+<button id="go">START</button>
+<div class="center"></div>
+<p class="center"><button id="end" hidden>End session</button> <button id="copy" hidden></button> <button id="theme">Theme</button> <button id="midi">Enable MIDI</button></p>
+<p class="center" id="status" role="status">Use headphones to avoid feedback.</p>
+<div class="stage"><video id="video" class="mirror" autoplay playsinline muted></video><canvas id="overlay" class="mirror"></canvas></div>
+<div id="chord">—</div><div class="center" id="seen">Gestures: none</div>
+
+<div class="grid">
+<section><h2>Chords</h2>
+<label>Key <select id="key"></select></label>
+<label>Scale <select id="scale"></select></label>
+<label>Progression <select id="prog"></select></label>
+<label>Root <select id="root"></select></label>
+<label>Type <select id="type"></select></label>
+<label>Octave <select id="oct"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></label>
+<label>Inversion <select id="inv"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+<button id="play">Hold / stop chord</button></section>
+
+<section><h2>Instruments</h2>
+<label>Primary <select id="i1"></select></label>
+<label>Volume <input id="v1" type="range" min="-30" max="6" value="-6"></label>
+<label>Brightness <input id="f1" type="range" min="400" max="12000" value="8000"></label>
+<label>Dual mode <input id="dual" type="checkbox"></label>
+<label>Secondary <select id="i2"></select></label>
+<label>Volume <input id="v2" type="range" min="-30" max="6" value="-12"></label>
+<label>Brightness <input id="f2" type="range" min="400" max="12000" value="6000"></label>
+<label>Bass volume <input id="v3" type="range" min="-40" max="0" value="-18"></label></section>
+
+<section><h2>Mixer &amp; effects</h2>
+<label>Master <input id="master" type="range" min="-40" max="0" value="-8"></label>
+<label>Mute <input id="mute" type="checkbox"></label>
+<div id="fx"></div></section>
+
+<section><h2>Performance</h2>
+<label>BPM <input id="bpm" type="number" min="40" max="220" value="100"></label>
+<label>Metronome (local) <input id="metro" type="checkbox"></label>
+<label>Sustain <input id="sus" type="checkbox"></label>
+<label>Swap left/right hands <input id="swap" type="checkbox" checked></label>
+<p>Right pinch: open wider for more volume, close to stop.</p></section>
+
+<section><h2>Gesture configuration</h2><div id="gest"></div></section>
+
+<section><h2>My Recordings</h2><button id="refresh">Refresh</button><div id="list">No recordings yet.</div></section>
+</div>
+<div id="keys"></div>
 </div>
 
-<div id="browse" hidden>
-  <h3>Live now: <span id="total">0</span></h3>
-  <div id="list">Looking for performers…</div>
-  <p><button id="back">← Back</button></p>
-</div>
-
-<section id="studio" class="screen" hidden>
-  <video id="me" class="mirror" autoplay playsinline muted></video>
-  <canvas id="draw" class="mirror"></canvas>
-  <div class="top">
-    <div id="watchers">🔴 LIVE · 0 watching</div>
-    <div id="chord">—</div>
-  </div>
-  <div id="set" hidden>
-    <label>Key <select id="key"></select></label>
-    <label>Style <select id="prog"></select></label>
-    <label>Instrument <select id="inst"></select></label>
-    <label>Volume <input id="vol" type="range" min="-30" max="0" value="-8"></label>
-    <label>Reverb <input id="verb" type="range" min="0" max="1" step=".05" value=".3"></label>
-    <label>Echo <input id="echo" type="range" min="0" max="1" step=".05" value=".15"></label>
-    <label>Swap hands <input id="swap" type="checkbox" checked></label>
-    <p>Left hand: 1–4 fingers picks a chord, fist stops. Right hand: open your pinch to play.</p>
-  </div>
-  <div class="bar">
-    <div id="pads"></div>
-    <button class="rec">⏺ Rec</button>
-    <button class="snap">📸</button>
-    <button id="gear">⚙</button>
-    <button class="fs">⛶</button>
-    <button id="end">✖ End</button>
-  </div>
+<section id="viewer" hidden>
+<h2>Live performance</h2><p id="vstatus">Connecting…</p><div class="stage" id="remote"></div>
+<p><button id="hear">Tap to hear</button> <button id="full">Fullscreen</button> <button id="vcopy">Copy invitation link</button> <button id="leave">Leave</button></p>
 </section>
-
-<section id="watch" class="screen" hidden>
-  <video id="theirs" autoplay playsinline></video>
-  <div class="top" id="who"></div>
-  <div class="bar">
-    <button id="hear">🔊 Sound</button>
-    <button class="rec">⏺ Rec</button>
-    <button class="snap">📸</button>
-    <button class="fs">⛶</button>
-    <button id="leave">✖ Leave</button>
-  </div>
-</section>
-
-<div id="savedBox" hidden><h3>My recordings</h3><p>Download before closing the page.</p><div id="saved"></div></div>
 </main>
 
 <script>
-const $=id=>document.getElementById(id), all=s=>document.querySelectorAll(s);
-let sayTimer;
-const say=t=>{$('status').textContent=t;clearTimeout(sayTimer);sayTimer=setTimeout(()=>$('status').textContent='',4000)};
-const MAX=8;
-const room=(new URLSearchParams(location.search).get('class')||'livewire').replace(/[^a-z0-9-]/gi,'');
-const slotId=i=>`kenzii-tms-${room}-${i}`;
-
-/* ---------- Full screen + keep phone awake ---------- */
-function full(el,on){
-  el.classList.toggle('full',on);
-  document.body.style.overflow=on?'hidden':'';
-  if(on)el.requestFullscreen?.()?.catch(()=>{});
-  else if(document.fullscreenElement)document.exitFullscreen();
-}
-all('.fs').forEach(b=>b.onclick=()=>{const el=b.closest('.screen');full(el,!el.classList.contains('full'))});
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){all('.full').forEach(e=>e.classList.remove('full'));document.body.style.overflow=''}});
-let lock;
-const awake=async()=>{try{lock=await navigator.wakeLock?.request('screen')}catch{}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(running||watching))awake()});
-
-/* ---------- Music ---------- */
+/* No backend server and no Supabase: recordings stay only on this device (IndexedDB),
+   and live broadcasting uses PeerJS's free public signalling server for direct,
+   peer-to-peer video/audio — nothing to host or configure. Anyone with the invitation
+   link can open it and watch; there is no directory of who's currently live, so a
+   viewer needs that link (or the room code in it) rather than discovering a broadcast
+   from a blank "watch" press. */
+const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const PROGS={Pop:[[0,''],[7,''],[9,'m'],[5,'']],Classic:[[0,''],[5,''],[7,''],[9,'m']],Jazz:[[2,'m7'],[7,'7'],[0,'maj7'],[9,'m7']],Sad:[[0,'m'],[8,''],[3,''],[10,'']]};
-const TYPES={'':[0,4,7],m:[0,3,7],7:[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10]};
-const INSTS={Piano:null,Organ:['fatsine',.02,.3],Strings:['fatsawtooth',.3,1.5],Flute:['sine',.1,.8],'Synth Lead':['sawtooth',.01,.6],'Ambient Pad':['fatsine',.9,2.5],Marimba:['sine',.002,.5]};
-NOTES.forEach((n,i)=>$('key').add(new Option(n,i)));
-Object.keys(PROGS).forEach(n=>$('prog').add(new Option(n)));
-Object.keys(INSTS).forEach(n=>$('inst').add(new Option(n)));
+const TYPES={'':[0,4,7],m:[0,3,7],dim:[0,3,6],aug:[0,4,8],sus2:[0,2,7],sus4:[0,5,7],7:[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10],dim7:[0,3,6,9],add9:[0,4,7,14]};
+const SCALES={Major:[0,2,4,5,7,9,11],Minor:[0,2,3,5,7,8,10],'Harmonic minor':[0,2,3,5,7,8,11],'Major pentatonic':[0,2,4,7,9],Blues:[0,3,5,6,7,10]};
+const PROGS={'Classic I–IV–V–vi':[[0,''],[5,''],[7,''],[9,'m']],'Pop I–V–vi–IV':[[0,''],[7,''],[9,'m'],[5,'']],'50s I–vi–IV–V':[[0,''],[9,'m'],[5,''],[7,'']],'Jazz ii–V–I–vi':[[2,'m7'],[7,'7'],[0,'maj7'],[9,'m7']],'Minor i–VI–III–VII':[[0,'m'],[8,''],[3,''],[10,'']],'Minor i–iv–v–i':[[0,'m'],[5,'m'],[7,'m'],[0,'m']]};
+function options(id,list,values=list){list.forEach((x,i)=>$(id).add(new Option(x,values[i])))}
+options('key',NOTES,[...NOTES.keys()]);options('root',NOTES,[...NOTES.keys()]);options('scale',Object.keys(SCALES));options('prog',Object.keys(PROGS));
+options('type',['major','minor',...Object.keys(TYPES).filter(k=>k&&k!=='m')],['','m',...Object.keys(TYPES).filter(k=>k&&k!=='m')]);
 
-let master,verb,echo,synth,mixDest,current=-1,manual=false;
-function makeSynth(){
-  synth?.releaseAll();synth?.dispose();current=-1;
-  const s=INSTS[$('inst').value];
-  synth=s?new Tone.PolySynth(Tone.Synth,{oscillator:{type:s[0]},envelope:{attack:s[1],release:s[2]}})
-    :new Tone.Sampler({urls:{C3:'C3.mp3',C4:'C4.mp3',A4:'A4.mp3',C5:'C5.mp3'},baseUrl:'https://tonejs.github.io/audio/salamander/'});
-  synth.connect(echo);
+/* name, oscillator, attack, release */
+const INST=[['Grand Piano'],['Electric Piano','fmsine',.01,1.2],['Acoustic Piano','triangle',.005,1],['Electric Guitar','fmsawtooth',.01,.8],['Acoustic Guitar','triangle',.005,.7],['Violin','sawtooth',.12,.8],['Cello','fatsawtooth',.2,1],['String Ensemble','fatsawtooth',.35,1.8],['Flute','sine',.1,.8],['Saxophone','fmsquare',.05,.5],['Trumpet','square',.05,.4],['Organ','fatsine',.02,.2],['Synth Lead','sawtooth',.01,.6],['Ambient Pad','fatsine',.9,2.5],['Choir Pad','fattriangle',.6,2],['Deep Bass','sine',.02,.8],['Synth Bass','square',.01,.4],['Drum Kit','drum',.001,.4],['Electronic Drums','drum',.001,.9],['Marimba','sine',.002,.5],['Harp','triangle',.002,1.8]];
+const names=INST.map((x,i)=>x[0]+(i?' (synth)':' (sampled)'));
+['i1','i2'].forEach(id=>options(id,names,[...names.keys()]));$('i2').value=7;
+
+let audio,held=new Set(),chordKey='',midiOut;
+const FX={};
+function makeSynth(i,dest,slot){
+  const [name,type,attack,release]=INST[i];
+  if(!i){
+    const fallback=new Tone.PolySynth(Tone.Synth).connect(dest);
+    const s=new Tone.Sampler({urls:{C2:'C2.mp3',C3:'C3.mp3',C4:'C4.mp3','D#4':'Ds4.mp3','F#4':'Fs4.mp3',A4:'A4.mp3',C5:'C5.mp3'},baseUrl:'https://tonejs.github.io/audio/salamander/',onload:()=>{if(audio[slot]===s){release_();audio[slot]=s;say('Grand Piano loaded.')}else fallback.dispose()},onerror:()=>say('Grand Piano unavailable: using synthesised fallback.')}).connect(dest);
+    say('Loading piano; synthesised fallback until ready.');
+    return new Proxy(s,{get(t,p){const x=t.loaded?t:fallback;return typeof x[p]==='function'?x[p].bind(x):x[p]}});
+  }
+  const o={envelope:{attack,release,sustain:type==='drum'?0:.6}};
+  if(type!=='drum')o.oscillator={type};
+  return new Tone.PolySynth(type==='drum'?Tone.MembraneSynth:Tone.Synth,o).connect(dest);
 }
 function initAudio(){
-  if(master)return;
-  master=new Tone.Volume(-8).toDestination();
-  verb=new Tone.Reverb(2.5).connect(master);
-  echo=new Tone.FeedbackDelay('8n',.3).connect(verb);
-  makeSynth();mix();
+  if(audio)return;
+  const limiter=new Tone.Limiter(-2).toDestination(),vol=new Tone.Volume(-8).connect(limiter),pan=new Tone.Panner().connect(vol),eq=new Tone.EQ3().connect(pan);
+  FX.Reverb=new Tone.Reverb(2.5);FX.Delay=new Tone.FeedbackDelay('8n',.3);FX.Chorus=new Tone.Chorus(3,2.5,.6).start();FX.Distortion=new Tone.Distortion(.5);FX.Modulation=new Tone.Vibrato(5,.2);
+  const hp=new Tone.Filter(20,'highpass'),lp=new Tone.Filter(18000,'lowpass');
+  hp.chain(lp,FX.Distortion,FX.Modulation,FX.Chorus,FX.Delay,FX.Reverb,eq);
+  const strip=()=>{const c=new Tone.Volume().connect(hp),f=new Tone.Filter(8000,'lowpass').connect(c);return{c,f}};
+  audio={vol,pan,eq,hp,lp,limiter,s:[strip(),strip(),strip()]};
+  audio.i1=makeSynth(+$('i1').value,audio.s[0].f,'i1');audio.i2=makeSynth(+$('i2').value,audio.s[1].f,'i2');
+  audio.bass=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'triangle'}}).connect(audio.s[2].f);
+  const click=new Tone.MembraneSynth({volume:-14}).toDestination();
+  new Tone.Loop(t=>click.triggerAttackRelease('C5','32n',t),'4n').start(0);
+  mix();
 }
+const RANGES=[['Reverb',0,1,.3],['Delay',0,1,.25],['Chorus',0,1,.4],['Distortion',0,1,.2],['Modulation',0,1,.3],['Low-pass',200,18000,4000],['High-pass',20,2000,200],['EQ low',-12,12,0],['EQ mid',-12,12,0],['EQ high',-12,12,0],['Pan',-1,1,0]];
+RANGES.forEach(([n,min,max,v],i)=>{const l=document.createElement('label');l.innerHTML=`${n}<span>${i<7?`<input type="checkbox" id="on${i}" ${i?'':'checked'} aria-label="Enable ${n}">`:''}<input type="range" id="x${i}" min="${min}" max="${max}" step="${max>2?1:.01}" value="${v}"></span>`;$('fx').append(l)});
 function mix(){
-  if(!master)return;
-  master.volume.value=+$('vol').value;
-  verb.wet.value=+$('verb').value;
-  echo.wet.value=+$('echo').value;
+  if(!audio)return;
+  ['Reverb','Delay','Chorus','Distortion','Modulation'].forEach((n,i)=>FX[n].wet.value=$('on'+i).checked?+$('x'+i).value:0);
+  audio.lp.frequency.value=$('on5').checked?+$('x5').value:18000;audio.hp.frequency.value=$('on6').checked?+$('x6').value:20;
+  ['low','mid','high'].forEach((b,i)=>audio.eq[b].value=+$('x'+(7+i)).value);audio.pan.pan.value=+$('x10').value;
+  audio.vol.volume.value=+$('master').value;audio.vol.mute=$('mute').checked;
+  [1,2,3].forEach((n,i)=>audio.s[i].c.volume.value=+$('v'+n).value);
+  [1,2].forEach((n,i)=>audio.s[i].f.frequency.value=+$('f'+n).value);
+  Tone.Transport.bpm.value=Math.min(220,Math.max(40,+$('bpm').value||100));
+  $('metro').checked?Tone.Transport.start():Tone.Transport.stop();
 }
-function stopChord(){synth?.releaseAll();current=-1;manual=false;$('chord').textContent='—'}
-function play(i){
-  if(!synth||i===current)return;
-  if(synth.loaded===false)return say('Piano is still loading…');
-  stopChord();
-  const [step,type]=PROGS[$('prog').value][i], root=(+$('key').value+step)%12;
-  synth.triggerAttack(TYPES[type].map(x=>Tone.Frequency(60+root+x,'midi').toNote()));
-  current=i;$('chord').textContent=NOTES[root]+type;
+document.querySelectorAll('input').forEach(e=>e.addEventListener('input',mix));
+const midiNum=n=>Tone.Frequency(n).toMidi();
+function note(n,on,v=.7){
+  if(!audio||on===held.has(n))return;
+  const f=on?'triggerAttack':'triggerRelease',args=on?[n,undefined,v]:[n];
+  audio.i1[f](...args);if($('dual').checked||!on)audio.i2[f](...args);
+  midiOut?.send([on?144:128,midiNum(n),on?Math.round(v*127):0]);
+  on?held.add(n):held.delete(n);
 }
-[1,2,3,4,'■'].forEach((t,i)=>{
-  const b=document.createElement('button');
-  b.textContent=t;
-  b.onclick=()=>{if(i<4){play(i);manual=true}else stopChord()};
-  $('pads').append(b);
-});
-$('inst').onchange=()=>master&&makeSynth();
-$('key').onchange=$('prog').onchange=stopChord;
-['vol','verb','echo'].forEach(id=>$(id).oninput=mix);
-$('gear').onclick=()=>$('set').hidden=!$('set').hidden;
+function release_(){
+  if(!audio)return;
+  [...held].forEach(n=>note(n,false));audio.i1?.releaseAll();audio.i2?.releaseAll();audio.bass?.releaseAll();chordKey='';$('chord').textContent='—';
+}
+function chord(v=.7){
+  const r=+$('root').value,t=$('type').value,notes=TYPES[t].map(x=>(+$('oct').value+1)*12+r+x);
+  for(let i=0;i<Math.min(+$('inv').value,notes.length-1);i++)notes.push(notes.shift()+12);
+  const key=notes+t;if(key===chordKey)return;
+  release_();chordKey=key;
+  notes.forEach(m=>note(Tone.Frequency(m,'midi').toNote(),true,v));
+  audio.bass.triggerAttack(Tone.Frequency(36+r,'midi').toNote(),undefined,v*.6);
+  $('chord').textContent=NOTES[r]+t;
+}
+['i1','i2'].forEach((id,k)=>$(id).onchange=()=>{if(!audio)return;release_();audio[id].dispose();audio[id]=makeSynth(+$(id).value,audio.s[k].f,id)});
+['root','type','oct','inv','dual'].forEach(id=>$(id).onchange=release_);
+$('play').onclick=async()=>{await Tone.start();initAudio();chordKey?release_():chord()};
+function slot(i){const [step,t]=PROGS[$('prog').value][i];$('root').value=(+$('key').value+step)%12;$('type').value=t}
 
-/* ---------- Hand tracking ---------- */
-const me=$('me'), canvas=$('draw'), ctx=canvas.getContext('2d');
+const keyMap='awsedftgyhujk';
+for(let i=0;i<24;i++){
+  const b=document.createElement('button'),n=()=>NOTES[i%12]+(+$('oct').value+Math.floor(i/12));
+  b.textContent=NOTES[i%12];b.dataset.pc=i%12;if(b.textContent[1])b.className='black';
+  let playing;const up=()=>{if(playing){note(playing,false);playing=null}b.classList.remove('on')};
+  b.onpointerdown=async()=>{b.classList.add('on');await Tone.start();initAudio();if(b.classList.contains('on'))note(playing=n(),true)};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=up;$('keys').append(b);
+}
+function paintScale(){[...$('keys').children].forEach(b=>b.classList.toggle('scale',SCALES[$('scale').value].includes((b.dataset.pc-$('key').value+12)%12)))}
+$('key').onchange=$('scale').onchange=paintScale;paintScale();
+const down={};
+onkeydown=e=>{const i=keyMap.indexOf(e.key);if(i<0||e.repeat||e.ctrlKey||e.metaKey||/SELECT|INPUT/.test(e.target.tagName)||!$('viewer').hidden)return;Tone.start();initAudio();down[i]=NOTES[i%12]+(+$('oct').value+Math.floor(i/12));note(down[i],true)};
+onkeyup=e=>{const i=keyMap.indexOf(e.key);if(down[i]){note(down[i],false);delete down[i]}};
+
+const GESTURES=['Fist','Thumb up','Index','Thumb + index','Thumb + two','Two fingers','Three fingers','Open palm','Pinch'];
+const ACTIONS=['None','Chord 1','Chord 2','Chord 3','Chord 4','Next root','Next type','Next octave','Arpeggio','Toggle modulation','Stop'];
+const defaults={L:{Fist:'Stop','Thumb up':'Chord 1',Index:'Chord 2','Thumb + index':'Chord 3','Thumb + two':'Chord 4','Two fingers':'Next type','Open palm':'Next octave',Pinch:'Next root'},R:{'Three fingers':'Arpeggio','Two fingers':'Toggle modulation'}};
+['L','R'].forEach(h=>GESTURES.forEach(g=>{const l=document.createElement('label');l.textContent=(h==='L'?'Left: ':'Right: ')+g;const s=document.createElement('select');s.id=h+g;ACTIONS.forEach(a=>s.add(new Option(a)));s.value=defaults[h][g]||'None';l.append(s);$('gest').append(l)}));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-let hands,stream,out,micNode,running=false,starting=false,choice=-1,last=-2,count=0;
+function gesture(p){
+  const up=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])*1.1),thumb=dist(p[4],p[17])>dist(p[3],p[17])*1.1,n=up.filter(Boolean).length;
+  if(dist(p[4],p[8])<.05&&up[1])return'Pinch';
+  if(!n)return thumb?'Thumb up':'Fist';
+  if(n===4)return'Open palm';
+  if(n===1&&up[0])return thumb?'Thumb + index':'Index';
+  if(n===2&&up[0]&&up[1])return thumb?'Thumb + two':'Two fingers';
+  return n===3?'Three fingers':'';
+}
+const state={L:{},R:{}};let chosen=false,particles=[];
+function stable(h,g){
+  const s=state[h];if(s.raw!==g){s.raw=g;s.count=0}
+  if(++s.count!==5||s.g===g)return;
+  s.g=g;const a=g&&$(h+g)?.value;
+  if(h==='L')chosen=!!a&&a!=='Stop'&&a!=='None';
+  if(!a||a==='None'||Date.now()-(s.at||0)<600)return;s.at=Date.now();
+  const next=id=>{const e=$(id);e.selectedIndex=(e.selectedIndex+1)%e.length};
+  if(a.startsWith('Chord'))slot(a.slice(-1)-1);
+  else if(a==='Next root')next('root');else if(a==='Next type')next('type');else if(a==='Next octave')next('oct');
+  else if(a==='Toggle modulation'){$('on4').checked^=1;mix()}
+  else if(a==='Stop'){release_()}
+  else if(a==='Arpeggio')TYPES[$('type').value].forEach((x,i)=>audio.i1.triggerAttackRelease(Tone.Frequency(72+ +$('root').value+x,'midi').toNote(),'16n',Tone.now()+i*.12));
+}
+
+const video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
+let hands,stream,room,recorder,recTimer,mixDest,micNode,running=false,starting=false,frame;
 function onHands(r){
   if(!running)return;
-  canvas.width=me.videoWidth;canvas.height=me.videoHeight;
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
   const h={};
-  (r.multiHandLandmarks||[]).forEach((p,i)=>{
-    let side=r.multiHandedness[i].label[0];
-    if($('swap').checked)side=side==='L'?'R':'L';
-    h[side]=p;
-    drawConnectors(ctx,p,HAND_CONNECTIONS,{color:'#4de8ff',lineWidth:2});
-  });
-  if(h.L){
-    const p=h.L, n=[8,12,16,20].filter(t=>dist(p[t],p[0])>dist(p[t-2],p[0])*1.1).length;
-    count=n===last?count+1:0;last=n;
-    if(count>3){choice=n-1;if(!n)stopChord()}
-  }
+  (r.multiHandLandmarks||[]).forEach((p,i)=>{let l=r.multiHandedness[i].label[0];if($('swap').checked)l=l==='L'?'R':'L';h[l]=p;drawConnectors(ctx,p,HAND_CONNECTIONS,{color:'#4de8ff',lineWidth:2});drawLandmarks(ctx,p,{color:'#ff79c6',radius:2})});
+  const l=h.L?gesture(h.L):'',rg=h.R?gesture(h.R):'',both=l==='Open palm'&&rg==='Open palm';
+  stable('L',both?'':l);stable('R',both?'':rg);
+  $('seen').textContent=`Gestures: left ${l||'none'}, right ${rg||'none'}${both?' (both open: hold)':''}`;
   const pinch=h.R?dist(h.R[4],h.R[8]):0;
-  if(pinch>.06&&choice>=0){
-    manual=false;play(choice);
-    const v=Math.min(1,Math.max(.2,(pinch-.06)*6));
-    master.volume.rampTo(+$('vol').value+20*Math.log10(v),.1);
-  }else if(current>=0&&!manual)stopChord();
+  if(both){}
+  else if(chosen&&h.L&&pinch>.05){
+    const v=Math.min(1,Math.max(.18,(pinch-.05)*6));chord(v);
+    audio.vol.volume.rampTo(+$('master').value+20*Math.log10(v),.1);
+    if(particles.length<60)particles.push({x:canvas.width/2,y:canvas.height/2,vx:Math.random()*6-3,vy:Math.random()*6-3,n:30});
+  }else if(chordKey&&!$('sus').checked)release_();
+  ctx.fillStyle='#a579ff';particles=particles.filter(p=>p.n-->0);particles.forEach(p=>{ctx.fillRect(p.x+=p.vx,p.y+=p.vy,4,4)});
 }
 async function loop(){
   if(!running)return;
-  try{if(me.readyState>1)await hands.send({image:me})}catch(e){say('Hand tracking error: '+e.message)}
-  if(running)requestAnimationFrame(loop);
+  try{if(video.readyState>1)await hands.send({image:video})}catch(e){say('Hand tracking error: '+e.message)}
+  if(running)frame=requestAnimationFrame(loop);
 }
 
-/* ---------- START & REC ---------- */
-let host,viewer,watching=null;
-const calls=new Map(), seen=new Map(), slots={};
-const showCount=()=>$('watchers').textContent=`🔴 LIVE · ${calls.size} watching`;
-function claim(i){
+/* Peer-to-peer broadcasting via PeerJS's free public signalling server:
+   no backend to deploy, no accounts. The broadcaster becomes a peer named
+   after the room id; viewers open the invite link, become their own peer
+   and call the room id directly to receive audio/video. */
+const PEER_PREFIX='tms-';
+function openPeer(id){
+  if(!window.Peer)return Promise.reject(Error('Live broadcasting is not available right now.'));
   return new Promise((ok,no)=>{
-    if(i>MAX)return no(Error('All '+MAX+' live spots are full'));
-    const p=new Peer(slotId(i));
-    p.once('open',()=>ok(p));
-    p.once('error',e=>{p.destroy();e.type==='unavailable-id'?claim(i+1).then(ok,no):no(e)});
+    const p=id?new Peer(PEER_PREFIX+id):new Peer();
+    p.on('open',()=>ok(p));p.on('error',e=>no(e));
   });
 }
-function drop(id){calls.get(id)?.close();calls.delete(id);seen.delete(id);showCount()}
+let invite='';
+const linkFor=id=>{const u=new URL(location.href);u.searchParams.set('room',id);return u.href};
+const copy=()=>navigator.clipboard.writeText(invite).then(()=>say('Link copied.'),()=>prompt('Copy this link',invite));
+$('copy').onclick=$('vcopy').onclick=copy;
 async function start(){
-  if(running||starting)return;
-  const name=$('name').value.trim();
-  if(!name){say('Enter your name first.');return $('name').focus()}
-  starting=true;
-  $('studio').hidden=false;full($('studio'),true);say('Starting…');
+  if(running||starting)return;starting=true;
   try{
     await Tone.start();initAudio();
-    const video={facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:20}};
-    try{stream=await navigator.mediaDevices.getUserMedia({video,audio:{echoCancellation:true,noiseSuppression:true}})}
-    catch{stream=await navigator.mediaDevices.getUserMedia({video})}
-    me.srcObject=stream;await me.play();
+    const want={video:{width:{ideal:960},height:{ideal:540}},audio:{echoCancellation:true,noiseSuppression:true}};
+    try{stream=await navigator.mediaDevices.getUserMedia(want)}
+    catch(e){stream=await navigator.mediaDevices.getUserMedia({video:want.video});say('No microphone: recording music only.')}
+    video.srcObject=stream;await video.play();
+    if(!hands){hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});hands.setOptions({maxNumHands:2,modelComplexity:innerWidth<700?0:1,minDetectionConfidence:.6,minTrackingConfidence:.6});hands.onResults(onHands)}
     const ac=Tone.context.rawContext;
-    mixDest=ac.createMediaStreamDestination();master.connect(mixDest);
-    if(stream.getAudioTracks().length){micNode=ac.createMediaStreamSource(stream);micNode.connect(mixDest)}
-    out=new MediaStream([...stream.getVideoTracks(),...mixDest.stream.getAudioTracks()]);
-    if(!hands){
-      hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
-      hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.6});
-      hands.onResults(onHands);
-    }
-    running=true;$('home').hidden=true;loop();awake();startRec();showCount();
-  }catch(e){end();say('Could not start: '+e.message);starting=false;return}
-  try{
-    const p=await claim(1);
-    if(!running){p.destroy();starting=false;return}
-    host=p;
-    host.on('connection',c=>{
-      c.on('data',m=>{
-        seen.set(c.peer,Date.now());
-        if(m==='info')c.send({name,n:calls.size});
-        if(m==='watch'){drop(c.peer);calls.set(c.peer,host.call(c.peer,out));seen.set(c.peer,Date.now());showCount()}
-        if(m==='stop')drop(c.peer);
-      });
-      c.on('close',()=>drop(c.peer));
-    });
-    host.on('disconnected',()=>!host.destroyed&&host.reconnect());
-    say('You are LIVE and recording');
-  }catch(e){$('watchers').textContent='⚠ Not live, recording only';say('Live failed: '+e.message)}
+    mixDest=ac.createMediaStreamDestination();audio.limiter.connect(mixDest);
+    if(stream.getAudioTracks().length){micNode=ac.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));micNode.connect(mixDest)}
+    const out=new MediaStream([stream.getVideoTracks()[0],mixDest.stream.getAudioTracks()[0]]);
+    running=true;$('go').disabled=true;$('end').hidden=false;loop();
+    stream.getVideoTracks()[0].onended=stop;
+    record(out);broadcast(out);
+  }catch(e){say('Could not start: '+e.message);stop()}
   starting=false;
 }
-function end(){
-  stopRec();running=false;stopChord();full($('studio'),false);lock?.release();
-  host?.destroy();host=null;calls.clear();seen.clear();
-  micNode?.disconnect();micNode=null;
-  if(mixDest){master.disconnect(mixDest);mixDest=null}
-  stream?.getTracks().forEach(t=>t.stop());stream=out=null;
-  $('studio').hidden=$('set').hidden=true;$('home').hidden=false;
+async function broadcast(out){
+  try{
+    const id=crypto.randomUUID(),p=await openPeer(id);
+    if(!running)return p.destroy();
+    room=p;
+    p.on('disconnected',()=>{$('live').hidden=true;if(running){say('Broadcast disconnected; reconnecting…');p.reconnect()}});
+    p.on('error',e=>{if(running)say('Broadcast error: '+(e.message||e.type))});
+    p.on('call',c=>c.answer(out));
+    invite=linkFor(id);$('copy').hidden=false;$('live').hidden=false;
+  }catch(e){say(e.message||'Could not go live.');room?.destroy()}
 }
-$('end').onclick=()=>{end();say('Session ended.')};
+function record(out){
+  if(!window.MediaRecorder)return say('Recording is not supported in this browser.');
+  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+  const parts=[],began=Date.now();
+  recorder=new MediaRecorder(out,mime?{mimeType:mime}:{});
+  recorder.ondataavailable=e=>e.data.size&&parts.push(e.data);
+  recorder.onstop=async()=>{
+    $('rec').hidden=true;clearTimeout(recTimer);
+    const blob=new Blob(parts,{type:parts[0]?.type||mime});if(!blob.size)return;
+    const item={id:crypto.randomUUID(),title:'Performance '+new Date().toLocaleString(),created_at:new Date().toISOString(),duration:Math.min(60,Math.round((Date.now()-began)/1000)),file_size:blob.size,mime_type:blob.type,blob};
+    try{await db('put',item)}catch(e){memory.set(item.id,item)}
+    list();
+  };
+  recorder.start(1000);$('rec').hidden=false;
+  recTimer=setTimeout(()=>recorder.state!=='inactive'&&recorder.stop(),60000);
+}
+function stop(){
+  running=false;cancelAnimationFrame(frame);
+  if(recorder&&recorder.state!=='inactive')recorder.stop();
+  room?.destroy();room=null;micNode?.disconnect();micNode=null;
+  if(mixDest){audio.limiter.disconnect(mixDest);mixDest=null}
+  stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;
+  release_();mix();ctx.clearRect(0,0,canvas.width,canvas.height);
+  $('go').disabled=false;$('end').hidden=$('copy').hidden=$('live').hidden=true;
+}
+$('end').onclick=stop;addEventListener('pagehide',stop);
 
-/* Tap = start & rec. Hold 3 seconds = watch live. */
-const go=$('go');
-let press,downAt=0,held=0,longPressed=false;
-const release=()=>{clearTimeout(press);go.classList.remove('hold');if(downAt)held=Date.now()-downAt;downAt=0};
-go.onpointerdown=e=>{
-  if(e.button)return;
-  longPressed=false;held=0;downAt=Date.now();go.classList.add('hold');
-  press=setTimeout(()=>{longPressed=true;release();browse()},3000);
-};
-go.onpointerup=go.onpointerleave=go.onpointercancel=release;
-go.onclick=e=>{
-  release();
-  if(e.detail&&longPressed)return;
-  if(e.detail&&held>700)return say('Keep holding for 3 seconds to watch.');
-  start();
-};
+/* Recordings stay on this device only (IndexedDB, with an in-memory fallback). */
+const memory=new Map();
+const idb=new Promise((ok,no)=>{const q=indexedDB.open('tms',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+idb.catch(()=>{});
+async function db(op,arg){const d=await idb;return new Promise((ok,no)=>{const t=d.transaction('r','readwrite'),q=t.objectStore('r')[op](arg);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
+function card(x){
+  const d=document.createElement('div');d.className='card';
+  d.textContent=`${x.title} · ${new Date(x.created_at).toLocaleString()} · ${x.duration}s · ${(x.file_size/1048576).toFixed(1)} MB · Saved on this device `;
+  const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f().catch(e=>say(e.message));d.append(b)};
+  let localUrl;
+  const url=()=>localUrl||=URL.createObjectURL(x.blob);
+  const name=x.id+(x.mime_type.includes('mp4')?'.mp4':'.webm');
+  btn('Play',async()=>{let v=d.querySelector('video');if(!v){v=document.createElement('video');v.controls=true;d.append(v)}v.src=url();await v.play()});
+  btn('Download',async()=>{const a=document.createElement('a');a.href=url();a.download=name;a.click()});
+  btn('Delete',async()=>{
+    if(!confirm('Delete this recording?'))return;
+    memory.delete(x.id);await db('delete',x.id);
+    await list();
+  });
+  return d;
+}
+let listing=0;
+async function list(){
+  const turn=++listing,cards=[];
+  const local=new Map((await db('getAll').catch(()=>[])).map(x=>[x.id,x]));memory.forEach((v,k)=>local.set(k,v));
+  local.forEach(x=>cards.push(card(x)));
+  if(turn===listing)$('list').replaceChildren(...(cards.length?cards:['No recordings yet.']));
+}
+$('refresh').onclick=list;list();
+
+/* Viewer: never touches the camera, microphone or recorder */
+let watching,remoteEl;
+async function watch(){
+  if(running||starting)return say('End your session before watching.');
+  release_();$('studio').hidden=true;$('viewer').hidden=false;$('vstatus').textContent='Connecting…';
+  try{
+    const id=new URLSearchParams(location.search).get('room');
+    if(!id)throw Error('Open an invitation link to watch a performance.');
+    const status=t=>$('vstatus').textContent=t;
+    const p=await openPeer();
+    if($('viewer').hidden)return p.destroy();
+    watching=p;invite=linkFor(id);
+    const c=p.call(PEER_PREFIX+id,new MediaStream());
+    c.on('stream',remote=>{
+      remoteEl=document.createElement('video');remoteEl.autoplay=true;remoteEl.playsInline=true;remoteEl.muted=true;
+      remoteEl.srcObject=remote;$('remote').append(remoteEl);status('Live');
+    });
+    c.on('close',()=>status('The performance has ended.'));
+    c.on('error',e=>status('Connection error: '+(e.message||e.type)));
+    p.on('disconnected',()=>status('Disconnected. Leave and long-press to rejoin.'));
+    p.on('error',e=>status(e.type==='peer-unavailable'?'No performance is live right now.':'Connection error: '+(e.message||e.type)));
+    status('Waiting for the performer…');
+  }catch(e){$('vstatus').textContent=e.message}
+}
+$('hear').onclick=()=>{if(remoteEl)remoteEl.muted=false};
+$('full').onclick=()=>$('remote').requestFullscreen?.();
+$('leave').onclick=()=>{watching?.destroy();watching=null;remoteEl=null;$('remote').replaceChildren();$('viewer').hidden=true;$('studio').hidden=false};
+
+let press,longPressed=false;
+const go=$('go'),cancel=()=>clearTimeout(press);
+go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;press=setTimeout(()=>{longPressed=true;watch()},3000)};
+go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
+go.onclick=e=>{cancel();if(longPressed&&e.detail){longPressed=false;return}start()};
 go.oncontextmenu=e=>e.preventDefault();
 
-/* ---------- Watching ---------- */
-function browse(){
-  if(running||starting)return;
-  $('home').hidden=true;$('browse').hidden=false;
-  Object.keys(slots).forEach(k=>delete slots[k]);
-  $('total').textContent=0;$('list').textContent='Looking for performers…';
-  viewer=new Peer();
-  viewer.on('open',poll);
-  viewer.on('call',call=>{
-    if(call.peer!==watching)return call.close();
-    call.answer();
-    call.on('stream',s=>{
-      $('theirs').srcObject=s;
-      $('theirs').play().catch(()=>say('Tap 🔊 Sound to start.'));
-    });
-  });
-  viewer.on('disconnected',()=>viewer&&!viewer.destroyed&&viewer.reconnect());
-  viewer.on('error',e=>{if(e.type!=='peer-unavailable')say('Connection: '+e.type)});
-}
-$('back').onclick=()=>{leave();viewer?.destroy();viewer=null;$('browse').hidden=true;$('home').hidden=false};
-function poll(){
-  if(!viewer?.open)return;
-  const now=Date.now();
-  for(let i=1;i<=MAX;i++){
-    const s=slots[i];
-    if(s?.c.open&&now-(s.seen||s.tried)<12000)s.c.send('info');
-    else if(!s||s.c.open||now-s.tried>10000){
-      s?.c.close();
-      const c=viewer.connect(slotId(i),{reliable:true});
-      const slot=slots[i]={c,tried:now};
-      c.on('open',()=>c.send('info'));
-      c.on('data',d=>{Object.assign(slot,{name:String(d.name).slice(0,20),n:+d.n,seen:Date.now()});render()});
-    }
-  }
-  render();
-}
-function render(){
-  const on=Object.values(slots).filter(s=>s.seen&&Date.now()-s.seen<12000);
-  $('total').textContent=on.length;
-  $('list').replaceChildren(...on.map(s=>{
-    const b=document.createElement('button');
-    b.textContent=`🔴 ${s.name} (${s.n} watching)`;
-    b.onclick=()=>watch(s);
-    return b;
-  }));
-  if(!on.length)$('list').textContent='Nobody is live yet.';
-  if(watching&&!on.some(s=>s.c.peer===watching)){leave();say('That performance ended.')}
-}
-function watch(s){
-  leave();
-  watching=s.c.peer;s.c.send('watch');
-  $('watch').hidden=false;$('who').textContent='Watching '+s.name;
-  full($('watch'),true);awake();
-}
-function leave(){
-  if(!watching)return;
-  stopRec();
-  Object.values(slots).find(s=>s.c.peer===watching&&s.c.open)?.c.send('stop');
-  watching=null;$('theirs').srcObject=null;full($('watch'),false);$('watch').hidden=true;lock?.release();
-}
-$('leave').onclick=leave;
-$('hear').onclick=()=>{$('theirs').muted=false;$('theirs').play()};
-setInterval(()=>{
-  poll();
-  if(running)seen.forEach((t,id)=>Date.now()-t>15000&&drop(id));
-},4000);
-
-/* ---------- Record, screenshot, save ---------- */
-let rec,timer;
-const recLabel=on=>all('.rec').forEach(b=>{b.textContent=on?'⏹ Stop':'⏺ Rec';b.classList.toggle('on',on)});
-function keep(blob,name,tag){
-  const box=document.createElement('div'), media=document.createElement(tag), a=document.createElement('a');
-  media.src=a.href=URL.createObjectURL(blob);
-  if(tag==='video'){media.controls=true;media.playsInline=true}
-  a.download=name;a.textContent='⬇ Download';a.className='btn';
-  box.append(media,a);
-  const file=new File([blob],name,{type:blob.type});
-  if(navigator.canShare?.({files:[file]})){
-    const b=document.createElement('button');
-    b.textContent='📤 Save / Share';
-    b.onclick=()=>navigator.share({files:[file]}).catch(()=>{});
-    box.append(b);
-  }
-  $('saved').prepend(box);$('savedBox').hidden=false;
-  say('Saved. Find it under My recordings.');
-}
-function startRec(){
-  const src=out||$('theirs').srcObject;
-  if(!src||!window.MediaRecorder)return say('Cannot record right now.');
-  const mime=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
-  const parts=[];
-  rec=new MediaRecorder(src,mime?{mimeType:mime}:{});
-  rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  rec.onstop=()=>{
-    clearTimeout(timer);recLabel(false);
-    if(!parts.length)return;
-    const type=(parts[0].type||mime).split(';')[0];
-    keep(new Blob(parts,{type}),`performance-${Date.now()}.${type.includes('mp4')?'mp4':'webm'}`,'video');
-  };
-  rec.start(1000);timer=setTimeout(stopRec,300000);recLabel(true);
-}
-function stopRec(){if(rec?.state==='recording')rec.stop()}
-all('.rec').forEach(b=>b.onclick=()=>rec?.state==='recording'?stopRec():startRec());
-all('.snap').forEach(btn=>btn.onclick=()=>{
-  const v=running?me:$('theirs');
-  if(!v.videoWidth)return say('No video yet.');
-  const c=document.createElement('canvas'), x=c.getContext('2d');
-  c.width=v.videoWidth;c.height=v.videoHeight;
-  if(running){x.translate(c.width,0);x.scale(-1,1)}
-  x.drawImage(v,0,0);
-  c.toBlob(b=>keep(b,`shot-${Date.now()}.png`,'img'),'image/png');
-});
-$('invite').onclick=()=>{
-  const u=new URL(location.href);u.searchParams.set('class',room);
-  navigator.clipboard.writeText(u.href).then(()=>say('Link copied.'),()=>prompt('Copy this link',u.href));
+$('theme').onclick=()=>document.body.classList.toggle('light');
+$('midi').onclick=async()=>{
+  try{const a=await navigator.requestMIDIAccess(),o=[...a.outputs.values()][0];if(!o)return say('No MIDI output found.');release_();midiOut=o;$('midi').textContent='MIDI: '+o.name}
+  catch(e){say('MIDI unavailable or denied.')}
 };
-addEventListener('pagehide',()=>{host?.destroy();viewer?.destroy()});
 </script>
 </body>
 </html>
